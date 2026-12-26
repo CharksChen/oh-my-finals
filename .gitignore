@@ -1,0 +1,17 @@
+# macOS & Editor
+.DS_Store
+Thumbs.db
+~$*
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local tablet cast temporary captures
+.omf-cast/
+
+# Optional: 如果这是公开仓库且不想把老师的私有课件/真题误提交上去，取消下方两行注释即可
+# courses/*/materials/*
+# !courses/*/materials/.gitkeep

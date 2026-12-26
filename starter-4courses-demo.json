@@ -1,0 +1,1329 @@
+{
+  "id": "starter-4courses-demo-v2",
+  "course": "四科高频 P0 体验版",
+  "courseSlug": "coa",
+  "title": "四科高频 P0 体验题集（含 C++17 代码判题）",
+  "mode": "drill",
+  "timeLimitMinutes": 0,
+  "cheatsheet": [
+    {
+      "title": "计组 · Cache 地址拆解三步法",
+      "body": "1. $\\text{Offset} = \\log_2(\\text{块大小 B})$\n2. $\\text{组数} = \\frac{\\text{Cache容量}}{\\text{块大小} \\times \\text{路数}} \\Rightarrow \\text{Index} = \\log_2(\\text{组数})$\n3. $\\text{Tag} = \\text{主存地址位数} - \\text{Index} - \\text{Offset}$",
+      "diagram": {
+        "kind": "bitfield",
+        "fields": [
+          {
+            "name": "Tag",
+            "bits": 18,
+            "bitLabel": "剩余高位",
+            "color": "accent"
+          },
+          {
+            "name": "Index",
+            "bits": 8,
+            "bitLabel": "log2(组数)",
+            "color": "amber"
+          },
+          {
+            "name": "Offset",
+            "bits": 6,
+            "bitLabel": "log2(块B)",
+            "color": "green"
+          }
+        ]
+      }
+    },
+    {
+      "title": "数构 · KMP next 数组速算（1-indexed）",
+      "body": "- 固定：`next[1] = 0`，`next[2] = 1`\n- 对 $j \\ge 3$：只看前 $j-1$ 位子串 `T[1..j-1]` 的最长相等**真前后缀**长度 $L$，则 `next[j] = L + 1`。",
+      "diagram": {
+        "kind": "tree",
+        "caption": "数构 · AVL 树 LL 失衡示意（bf=+2 → 对节点 30 右单旋，20 成为新根）",
+        "root": {
+          "label": "30",
+          "sub": "bf=+2",
+          "highlight": true,
+          "color": "red",
+          "left": {
+            "label": "20",
+            "sub": "bf=+1",
+            "color": "green",
+            "left": {
+              "label": "10",
+              "sub": "新插入",
+              "color": "amber"
+            },
+            "right": {
+              "label": "25"
+            }
+          },
+          "right": {
+            "label": "40"
+          }
+        }
+      }
+    },
+    {
+      "title": "离散 · 平面图欧拉公式",
+      "body": "- 连通平面图：$n - m + r = 2$\n- 有 $k$ 个连通分支：$n - m + r = k + 1$\n- 简单连通平面图边数上界（$n \\ge 3$）：$m \\le 3n - 6$"
+    },
+    {
+      "title": "概统 · 极大似然估计（MLE）四步 SOP",
+      "body": "1. 写似然函数 $L(\\theta) = \\prod_{i=1}^n f(x_i;\\theta)$\n2. 取对数 $\\ln L(\\theta)$\n3. 求导令 0：$\\frac{d\\ln L}{d\\theta} = 0$\n4. 解出 $\\hat{\\theta}_{MLE}$；若单调无驻点（如 $U(0,\\theta)$），直接在定义域边界取极值！"
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q1",
+      "type": "single",
+      "difficulty": "L2",
+      "priority": "P0",
+      "topic": "计组 · Cache 组相联位划分",
+      "source": "计组高频母题",
+      "points": 5,
+      "prompt": "某机主存按字节编址，主存地址为 32 位；Cache 容量为 $64\\text{KB}$，主存块大小为 $64\\text{B}$，采用 **4 路组相联**映射。则主存地址的 `Tag / Index / Offset` 位数依次为？",
+      "diagram": {
+        "kind": "bitfield",
+        "caption": "32 位主存地址待拆解结构（4 路组相联 Cache，容量 64KB，块大小 64B）",
+        "fields": [
+          {
+            "name": "Tag (标记)",
+            "bits": 16,
+            "bitLabel": "? bit",
+            "range": "高位",
+            "color": "accent",
+            "note": "主存地址 - Index - Offset"
+          },
+          {
+            "name": "Index (组号)",
+            "bits": 10,
+            "bitLabel": "? bit",
+            "range": "中位",
+            "color": "amber",
+            "note": "log2(组数)"
+          },
+          {
+            "name": "Offset (块内)",
+            "bits": 6,
+            "bitLabel": "? bit",
+            "range": "低位",
+            "color": "green",
+            "note": "log2(64B)"
+          }
+        ]
+      },
+      "options": [
+        "`18 / 8 / 6`",
+        "`16 / 10 / 6`",
+        "`18 / 6 / 8`",
+        "`20 / 6 / 6`"
+      ],
+      "answer": 0,
+      "hints": [
+        "先算块内偏移 $\\text{Offset} = \\log_2(64\\text{B}) = 6$ 位。",
+        "总块数 $= 64\\text{KB} / 64\\text{B} = 1024$；4 路组相联的组数 $= 1024 / 4 = 256$。"
+      ],
+      "emergency": {
+        "diagram": {
+          "kind": "bitfield",
+          "caption": "答案拆解图：32 位主存地址切分 + 4 路 × 256 组 Cache 结构",
+          "fields": [
+            {
+              "name": "Tag (标记)",
+              "bits": 18,
+              "range": "31 .. 14",
+              "color": "accent",
+              "note": "32 - 8 - 6 = 18"
+            },
+            {
+              "name": "Index (组号)",
+              "bits": 8,
+              "range": "13 .. 6",
+              "color": "amber",
+              "note": "256 组 = 2^8"
+            },
+            {
+              "name": "Offset (块内)",
+              "bits": 6,
+              "range": "5 .. 0",
+              "color": "green",
+              "note": "64B = 2^6"
+            }
+          ],
+          "cacheGrid": {
+            "sets": 256,
+            "ways": 4,
+            "blockBytes": 64
+          }
+        },
+        "concept": "组相联把 Cache 划分为若干组，每组放 $k$ 行，主存地址切为 `[Tag | Index | Offset]`。\n公式：$\\text{组数} = \\frac{\\text{Cache容量}}{\\text{块大小} \\times k}$。\n高频坑点：直接拿总块数 $1024$ 取对数算成 $\\text{Index}=10$ 位，忘了除以路数 $4$！",
+        "firstStep": "看到「容量 + 块大小 + $k$ 路组相联」→ 按顺序算 Offset → 总块数 → 组数 → Index → Tag。",
+        "solution": "1. $\\text{Offset} = \\log_2(64) = 6$ 位\n2. 总块数 $= 64\\text{KB} / 64\\text{B} = 1024$\n3. 组数 $= 1024 / 4 = 256 \\implies \\text{Index} = \\log_2(256) = 8$ 位\n4. $\\text{Tag} = 32 - 8 - 6 = 18$ 位，选 **A**。",
+        "trapRule": "组相联求 Index 必用「组数 = 总块数 ÷ 路数」，绝不直接对总块数取对数！",
+        "twin": {
+          "prompt": "若上题改为 **8 路组相联**，其余条件不变，`Tag / Index / Offset` 变为多少？",
+          "answer": "组数减半为 $1024 / 8 = 128 \\implies \\text{Index} = 7$ 位，$\\text{Tag} = 32 - 7 - 6 = 19$ 位，$\\text{Offset} = 6$ 位，即 **19 / 7 / 6**。"
+        }
+      },
+      "courseSlug": "coa",
+      "examTrack": "paper"
+    },
+    {
+      "id": "Q2",
+      "type": "fill",
+      "difficulty": "L2",
+      "priority": "P0",
+      "topic": "数构 · KMP next 数组手算",
+      "source": "数构高频母题",
+      "points": 5,
+      "prompt": "按国内教材常规 **1-indexed（下标从 1 开始，且 `next[1]=0`）** 约定，求模式串 $T = \\text{\"ababa\"}$ 的 `next[1..5]` 数组？（用逗号分隔，如 `0,1,1,2,2`）",
+      "diagram": {
+        "kind": "array-match",
+        "caption": "模式串 T = \"ababa\"（1-indexed）待填 next 数组",
+        "indexStart": 1,
+        "label": "串 T[j]",
+        "items": [
+          "a",
+          "b",
+          "a",
+          "b",
+          "a"
+        ],
+        "rows": [
+          {
+            "label": "next[j]",
+            "values": [
+              "0",
+              "1",
+              "?",
+              "?",
+              "?"
+            ],
+            "highlight": [
+              0,
+              1
+            ]
+          }
+        ],
+        "focusIndex": 4,
+        "focusNote": "记住：算 next[j] 永远只看前 j-1 个字符！"
+      },
+      "answer": "0,1,1,2,3",
+      "acceptedAnswers": [
+        "0,1,1,2,3",
+        "[0,1,1,2,3]",
+        "0 1 1 2 3"
+      ],
+      "hints": [
+        "1-indexed 固定 `next[1]=0`, `next[2]=1`；求 `next[j]` 只看前 $j-1$ 个字符！",
+        "$j=4$ 看子串 `\"aba\"`（最长真前后缀 `\"a\"` 长度 $1 \\Rightarrow \\text{next}[4]=2$）；$j=5$ 看子串 `\"abab\"`。"
+      ],
+      "emergency": {
+        "diagram": {
+          "kind": "array-match",
+          "caption": "图解 next[5]=3：看前 4 位 \"abab\"，最长相等真前后缀为 \"ab\"（len=2 → 2+1=3）",
+          "indexStart": 1,
+          "label": "串 T[j]",
+          "items": [
+            "a",
+            "b",
+            "a",
+            "b",
+            "a"
+          ],
+          "rows": [
+            {
+              "label": "next[j]",
+              "values": [
+                "0",
+                "1",
+                "1",
+                "2",
+                "3"
+              ],
+              "highlight": [
+                4
+              ]
+            }
+          ],
+          "brackets": [
+            {
+              "from": 0,
+              "to": 1,
+              "label": "真前缀 \"ab\" (len=2)",
+              "color": "green"
+            },
+            {
+              "from": 2,
+              "to": 3,
+              "label": "真后缀 \"ab\" (len=2)",
+              "color": "cyan"
+            }
+          ],
+          "focusIndex": 4,
+          "focusNote": "遮住第 5 位 'a'，只看前 4 位 \"abab\" → 最长真前后缀长 2 → next[5] = 2 + 1 = 3"
+        },
+        "concept": "1-indexed 下 $\\text{next}[j]$ = 子串 `T[1..j-1]` 的最长相等**真前后缀**长度 $+ 1$（不看第 $j$ 个字符本身！）。\n固定起点：`next[1] = 0`，`next[2] = 1`。\n高频坑点：把第 $j$ 位字符算进去，或与 0-indexed（`-1` 起步）混用。",
+        "firstStep": "写死 `next[1]=0, next[2]=1`，然后逐位遮住第 $j$ 个字符，找前面子串的最长相等真前后缀长度再 $+1$。",
+        "solution": "| $j$ | 字符 | 前缀子串 `T[1..j-1]` | 最长相等真前后缀 | `next[j]` |\n| :---: | :---: | :---: | :---: | :---: |\n| 1 | a | — | — | **0** |\n| 2 | b | a | 无 (0) | **1** |\n| 3 | a | ab | 无 (0) | **1** |\n| 4 | b | aba | a (1) | **2** |\n| 5 | a | abab | ab (2) | **3** |",
+        "trapRule": "算 next[j] 永远只看前 j-1 个字符（和第 j 位无关），1-indexed 是「长度 + 1」！",
+        "twin": {
+          "prompt": "若模式串改为 `T = \"abaabc\"`（1-indexed），`next[6]`（字符 `c` 处）等于多少？",
+          "answer": "看前 5 个字符 `\"abaab\"`，最长相等真前后缀为 `\"ab\"`（长度 2）$\\implies \\text{next}[6] = 2 + 1 = 3$。"
+        }
+      },
+      "courseSlug": "dsa",
+      "examTrack": "theory"
+    },
+    {
+      "id": "Q3",
+      "type": "single",
+      "difficulty": "L2",
+      "priority": "P0",
+      "topic": "离散 · 平面图欧拉公式",
+      "source": "离散高频母题",
+      "points": 5,
+      "prompt": "设 $G$ 是下图所示的**连通简单平面图**（共 $n = 8$ 个顶点、$m = 13$ 条边），则 $G$ 的面数（区域数，含外部无限面）$r$ 为？",
+      "diagram": {
+        "kind": "graph",
+        "caption": "连通简单平面图 G（n = 8 个顶点，m = 13 条边）",
+        "width": 540,
+        "height": 265,
+        "directed": false,
+        "nodes": [
+          {
+            "id": "v1",
+            "x": 85,
+            "y": 55,
+            "label": "v1"
+          },
+          {
+            "id": "v2",
+            "x": 270,
+            "y": 42,
+            "label": "v2"
+          },
+          {
+            "id": "v3",
+            "x": 455,
+            "y": 55,
+            "label": "v3"
+          },
+          {
+            "id": "v4",
+            "x": 455,
+            "y": 215,
+            "label": "v4"
+          },
+          {
+            "id": "v5",
+            "x": 270,
+            "y": 228,
+            "label": "v5"
+          },
+          {
+            "id": "v6",
+            "x": 85,
+            "y": 215,
+            "label": "v6"
+          },
+          {
+            "id": "v7",
+            "x": 190,
+            "y": 135,
+            "label": "v7",
+            "highlight": true
+          },
+          {
+            "id": "v8",
+            "x": 350,
+            "y": 135,
+            "label": "v8",
+            "highlight": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "v1",
+            "to": "v2"
+          },
+          {
+            "from": "v2",
+            "to": "v3"
+          },
+          {
+            "from": "v3",
+            "to": "v4"
+          },
+          {
+            "from": "v4",
+            "to": "v5"
+          },
+          {
+            "from": "v5",
+            "to": "v6"
+          },
+          {
+            "from": "v6",
+            "to": "v1"
+          },
+          {
+            "from": "v7",
+            "to": "v1"
+          },
+          {
+            "from": "v7",
+            "to": "v2"
+          },
+          {
+            "from": "v7",
+            "to": "v6"
+          },
+          {
+            "from": "v8",
+            "to": "v3"
+          },
+          {
+            "from": "v8",
+            "to": "v4"
+          },
+          {
+            "from": "v8",
+            "to": "v5"
+          },
+          {
+            "from": "v7",
+            "to": "v8",
+            "color": "amber"
+          }
+        ]
+      },
+      "options": [
+        "$6$",
+        "$7$",
+        "$8$",
+        "$9$"
+      ],
+      "answer": 1,
+      "hints": [
+        "直接代入连通平面图欧拉公式：$n - m + r = 2$。"
+      ],
+      "emergency": {
+        "diagram": {
+          "kind": "graph",
+          "caption": "面数直观标注：6 个内部有限面 (R1~R6) + 1 个外部无限面 (R7) = 7 个面",
+          "width": 540,
+          "height": 265,
+          "directed": false,
+          "nodes": [
+            {
+              "id": "v1",
+              "x": 85,
+              "y": 55,
+              "label": "v1"
+            },
+            {
+              "id": "v2",
+              "x": 270,
+              "y": 42,
+              "label": "v2"
+            },
+            {
+              "id": "v3",
+              "x": 455,
+              "y": 55,
+              "label": "v3"
+            },
+            {
+              "id": "v4",
+              "x": 455,
+              "y": 215,
+              "label": "v4"
+            },
+            {
+              "id": "v5",
+              "x": 270,
+              "y": 228,
+              "label": "v5"
+            },
+            {
+              "id": "v6",
+              "x": 85,
+              "y": 215,
+              "label": "v6"
+            },
+            {
+              "id": "v7",
+              "x": 190,
+              "y": 135,
+              "label": "v7",
+              "highlight": true
+            },
+            {
+              "id": "v8",
+              "x": 350,
+              "y": 135,
+              "label": "v8",
+              "highlight": true
+            }
+          ],
+          "edges": [
+            {
+              "from": "v1",
+              "to": "v2"
+            },
+            {
+              "from": "v2",
+              "to": "v3"
+            },
+            {
+              "from": "v3",
+              "to": "v4"
+            },
+            {
+              "from": "v4",
+              "to": "v5"
+            },
+            {
+              "from": "v5",
+              "to": "v6"
+            },
+            {
+              "from": "v6",
+              "to": "v1"
+            },
+            {
+              "from": "v7",
+              "to": "v1"
+            },
+            {
+              "from": "v7",
+              "to": "v2"
+            },
+            {
+              "from": "v7",
+              "to": "v6"
+            },
+            {
+              "from": "v8",
+              "to": "v3"
+            },
+            {
+              "from": "v8",
+              "to": "v4"
+            },
+            {
+              "from": "v8",
+              "to": "v5"
+            },
+            {
+              "from": "v7",
+              "to": "v8",
+              "color": "amber"
+            }
+          ],
+          "regions": [
+            {
+              "x": 182,
+              "y": 78,
+              "label": "R1",
+              "color": "cyan"
+            },
+            {
+              "x": 122,
+              "y": 135,
+              "label": "R2",
+              "color": "cyan"
+            },
+            {
+              "x": 308,
+              "y": 90,
+              "label": "R3",
+              "color": "cyan"
+            },
+            {
+              "x": 418,
+              "y": 135,
+              "label": "R4",
+              "color": "cyan"
+            },
+            {
+              "x": 358,
+              "y": 192,
+              "label": "R5",
+              "color": "cyan"
+            },
+            {
+              "x": 230,
+              "y": 182,
+              "label": "R6",
+              "color": "cyan"
+            },
+            {
+              "x": 490,
+              "y": 19,
+              "label": "R7 无限面",
+              "color": "amber"
+            }
+          ]
+        },
+        "concept": "连通平面图满足欧拉公式：$n - m + r = 2$（$r$ 必须包含最外侧的无限面）。\n推广：若平面图有 $k$ 个连通分支，则 $n - m + r = k + 1$。\n高频坑点：没看清是否连通直接套 `= 2`，或数图时漏掉外部无限面 $R_7$。",
+        "firstStep": "看到「平面图 + $n, m, r$」→ 先确认连通分支数 $k$，再代入 $n - m + r = k + 1$。",
+        "solution": "因为 $G$ 连通（$k=1$），代入 $n - m + r = 2$：\n$$8 - 13 + r = 2 \\implies r = 7$$\n对照上图正好是 6 个内部面 $R_1 \\sim R_6$ 加 1 个外部无限面 $R_7$，且 $m=13 \\le 3n-6=18$。选 **B**。",
+        "trapRule": "用欧拉公式必先确认连通分支数 $k$：$n - m + r = k + 1$，且别漏算外部无限面！",
+        "twin": {
+          "prompt": "若 $G$ 是有 **2 个连通分支**的平面图，仍有 $n=8, m=13$，则面数 $r$ 变为多少？",
+          "answer": "代入 $n - m + r = k + 1 = 3$，得 $8 - 13 + r = 3 \\implies r = 8$。"
+        }
+      },
+      "courseSlug": "discrete-math",
+      "examTrack": "paper"
+    },
+    {
+      "id": "Q4",
+      "type": "step",
+      "difficulty": "L3",
+      "priority": "P0",
+      "topic": "概统 · 极大似然估计（MLE）",
+      "source": "概统必考大题",
+      "points": 10,
+      "prompt": "设总体 $X$ 服从参数为 $\\lambda > 0$ 的指数分布，其概率密度为：\n$$f(x; \\lambda) = \\begin{cases} \\lambda e^{-\\lambda x}, & x > 0 \\\\ 0, & x \\le 0 \\end{cases}$$\n设 $X_1, X_2, \\dots, X_n$ 是来自该总体的简单随机样本，观测值为 $x_1, x_2, \\dots, x_n$（均 $>0$）。请按标准大题步骤求参数 $\\lambda$ 的**极大似然估计量 $\\hat{\\lambda}_{MLE}$**。",
+      "diagram": {
+        "kind": "plot",
+        "caption": "指数分布密度函数 $f(x;\\lambda) = \\lambda e^{-\\lambda x}$ 随参数 $\\lambda$ 的变化（$\\lambda$ 越大衰减越快）",
+        "xLabel": "x",
+        "yLabel": "f(x; λ)",
+        "xRange": [
+          0,
+          5
+        ],
+        "yRange": [
+          0,
+          2.2
+        ],
+        "curves": [
+          {
+            "label": "λ = 0.5",
+            "color": "cyan",
+            "points": [
+              [
+                0.0,
+                0.5
+              ],
+              [
+                0.2,
+                0.452
+              ],
+              [
+                0.4,
+                0.409
+              ],
+              [
+                0.6,
+                0.37
+              ],
+              [
+                0.8,
+                0.335
+              ],
+              [
+                1.0,
+                0.303
+              ],
+              [
+                1.2,
+                0.274
+              ],
+              [
+                1.4,
+                0.248
+              ],
+              [
+                1.6,
+                0.225
+              ],
+              [
+                1.8,
+                0.203
+              ],
+              [
+                2.0,
+                0.184
+              ],
+              [
+                2.2,
+                0.166
+              ],
+              [
+                2.4,
+                0.151
+              ],
+              [
+                2.6,
+                0.136
+              ],
+              [
+                2.8,
+                0.123
+              ],
+              [
+                3.0,
+                0.112
+              ],
+              [
+                3.2,
+                0.101
+              ],
+              [
+                3.4,
+                0.091
+              ],
+              [
+                3.6,
+                0.083
+              ],
+              [
+                3.8,
+                0.075
+              ],
+              [
+                4.0,
+                0.068
+              ],
+              [
+                4.2,
+                0.061
+              ],
+              [
+                4.4,
+                0.055
+              ],
+              [
+                4.6,
+                0.05
+              ],
+              [
+                4.8,
+                0.045
+              ],
+              [
+                5.0,
+                0.041
+              ]
+            ]
+          },
+          {
+            "label": "λ = 1.0",
+            "color": "accent",
+            "points": [
+              [
+                0.0,
+                1.0
+              ],
+              [
+                0.2,
+                0.819
+              ],
+              [
+                0.4,
+                0.67
+              ],
+              [
+                0.6,
+                0.549
+              ],
+              [
+                0.8,
+                0.449
+              ],
+              [
+                1.0,
+                0.368
+              ],
+              [
+                1.2,
+                0.301
+              ],
+              [
+                1.4,
+                0.247
+              ],
+              [
+                1.6,
+                0.202
+              ],
+              [
+                1.8,
+                0.165
+              ],
+              [
+                2.0,
+                0.135
+              ],
+              [
+                2.2,
+                0.111
+              ],
+              [
+                2.4,
+                0.091
+              ],
+              [
+                2.6,
+                0.074
+              ],
+              [
+                2.8,
+                0.061
+              ],
+              [
+                3.0,
+                0.05
+              ],
+              [
+                3.2,
+                0.041
+              ],
+              [
+                3.4,
+                0.033
+              ],
+              [
+                3.6,
+                0.027
+              ],
+              [
+                3.8,
+                0.022
+              ],
+              [
+                4.0,
+                0.018
+              ],
+              [
+                4.2,
+                0.015
+              ],
+              [
+                4.4,
+                0.012
+              ],
+              [
+                4.6,
+                0.01
+              ],
+              [
+                4.8,
+                0.008
+              ],
+              [
+                5.0,
+                0.007
+              ]
+            ]
+          },
+          {
+            "label": "λ = 2.0",
+            "color": "amber",
+            "points": [
+              [
+                0.0,
+                2.0
+              ],
+              [
+                0.2,
+                1.341
+              ],
+              [
+                0.4,
+                0.899
+              ],
+              [
+                0.6,
+                0.602
+              ],
+              [
+                0.8,
+                0.404
+              ],
+              [
+                1.0,
+                0.271
+              ],
+              [
+                1.2,
+                0.181
+              ],
+              [
+                1.4,
+                0.122
+              ],
+              [
+                1.6,
+                0.082
+              ],
+              [
+                1.8,
+                0.055
+              ],
+              [
+                2.0,
+                0.037
+              ],
+              [
+                2.2,
+                0.025
+              ],
+              [
+                2.4,
+                0.016
+              ],
+              [
+                2.6,
+                0.011
+              ],
+              [
+                2.8,
+                0.007
+              ],
+              [
+                3.0,
+                0.005
+              ],
+              [
+                3.2,
+                0.003
+              ],
+              [
+                3.4,
+                0.002
+              ],
+              [
+                3.6,
+                0.001
+              ],
+              [
+                3.8,
+                0.001
+              ],
+              [
+                4.0,
+                0.001
+              ],
+              [
+                4.2,
+                0.0
+              ],
+              [
+                4.4,
+                0.0
+              ],
+              [
+                4.6,
+                0.0
+              ],
+              [
+                4.8,
+                0.0
+              ],
+              [
+                5.0,
+                0.0
+              ]
+            ]
+          }
+        ]
+      },
+      "answer": "$\\hat{\\lambda}_{MLE} = \\frac{1}{\\bar{X}} = \\frac{n}{\\sum_{i=1}^n X_i}$",
+      "rubric": [
+        {
+          "step": "正确写出似然函数 $L(\\lambda) = \\prod_{i=1}^n \\lambda e^{-\\lambda x_i} = \\lambda^n e^{-\\lambda \\sum_{i=1}^n x_i}$",
+          "points": 3
+        },
+        {
+          "step": "两边取自然对数得 $\\ln L(\\lambda) = n\\ln \\lambda - \\lambda \\sum_{i=1}^n x_i$",
+          "points": 2
+        },
+        {
+          "step": "对 $\\lambda$ 求导并令导数为 0：$\\frac{d\\ln L}{d\\lambda} = \\frac{n}{\\lambda} - \\sum_{i=1}^n x_i = 0$",
+          "points": 3
+        },
+        {
+          "step": "解出估计值并写为随机变量形式的估计量 $\\hat{\\lambda}_{MLE} = \\frac{1}{\\bar{X}}$",
+          "points": 2
+        }
+      ],
+      "hints": [
+        "MLE 固定四步：似然函数 $L(\\lambda)$ → 取对数 $\\ln L(\\lambda)$ → 求导令 0 → 解出 $\\hat{\\lambda}$。",
+        "连乘化简：$\\lambda$ 乘 $n$ 次得 $\\lambda^n$，指数相乘变指数相加得 $e^{-\\lambda \\sum x_i}$。"
+      ],
+      "emergency": {
+        "diagram": {
+          "kind": "plot",
+          "caption": "对数似然函数 $\\ln L(\\lambda) = n\\ln\\lambda - \\lambda\\sum x_i$（示例 $n=10, \\bar{x}=0.8$）在 $\\hat{\\lambda}=1/\\bar{x}=1.25$ 处取唯一极大值",
+          "xLabel": "λ",
+          "yLabel": "ln L(λ)",
+          "xRange": [
+            0,
+            4
+          ],
+          "yRange": [
+            -16,
+            -5
+          ],
+          "curves": [
+            {
+              "label": "ln L(λ)",
+              "color": "accent",
+              "points": [
+                [
+                  0.3,
+                  -14.44
+                ],
+                [
+                  0.4,
+                  -12.363
+                ],
+                [
+                  0.5,
+                  -10.931
+                ],
+                [
+                  0.6,
+                  -9.908
+                ],
+                [
+                  0.7,
+                  -9.167
+                ],
+                [
+                  0.8,
+                  -8.631
+                ],
+                [
+                  0.9,
+                  -8.254
+                ],
+                [
+                  1.0,
+                  -8.0
+                ],
+                [
+                  1.1,
+                  -7.847
+                ],
+                [
+                  1.2,
+                  -7.777
+                ],
+                [
+                  1.3,
+                  -7.776
+                ],
+                [
+                  1.4,
+                  -7.835
+                ],
+                [
+                  1.5,
+                  -7.945
+                ],
+                [
+                  1.6,
+                  -8.1
+                ],
+                [
+                  1.7,
+                  -8.294
+                ],
+                [
+                  1.8,
+                  -8.522
+                ],
+                [
+                  1.9,
+                  -8.781
+                ],
+                [
+                  2.0,
+                  -9.069
+                ],
+                [
+                  2.1,
+                  -9.381
+                ],
+                [
+                  2.2,
+                  -9.715
+                ],
+                [
+                  2.3,
+                  -10.071
+                ],
+                [
+                  2.4,
+                  -10.445
+                ],
+                [
+                  2.5,
+                  -10.837
+                ],
+                [
+                  2.6,
+                  -11.245
+                ],
+                [
+                  2.7,
+                  -11.667
+                ],
+                [
+                  2.8,
+                  -12.104
+                ],
+                [
+                  2.9,
+                  -12.553
+                ],
+                [
+                  3.0,
+                  -13.014
+                ],
+                [
+                  3.1,
+                  -13.486
+                ],
+                [
+                  3.2,
+                  -13.968
+                ],
+                [
+                  3.3,
+                  -14.461
+                ],
+                [
+                  3.4,
+                  -14.962
+                ],
+                [
+                  3.5,
+                  -15.472
+                ],
+                [
+                  3.6,
+                  -15.991
+                ]
+              ]
+            }
+          ],
+          "markers": [
+            {
+              "x": 1.25,
+              "y": -7.769,
+              "label": "驻点极大值 λ̂ = 1/x̄ = 1.25",
+              "color": "green",
+              "dropX": true
+            }
+          ]
+        },
+        "concept": "极大似然估计（MLE）的核心直觉：如上图，找到让样本联合概率（$\\ln L(\\lambda)$）达到**最高峰**的那个参数值。\n固定四步 SOP：连乘写 $L$ → 取 $\\ln$ 化加减 → 求导令 0 → 解出大写估计量。\n高频坑点：连乘漏写 $n$ 次方；最后写了小写估计值 $\\bar{x}$ 忘了写大写估计量 $\\bar{X}$。",
+        "firstStep": "看到「求极大似然估计」→ 立刻把密度函数连乘 $n$ 次写出 $L(\\theta)$，稳拿前 3 分！",
+        "solution": "1. 似然函数：$L(\\lambda) = \\prod_{i=1}^n \\lambda e^{-\\lambda x_i} = \\lambda^n \\exp\\left(-\\lambda \\sum_{i=1}^n x_i\\right)$\n2. 取对数：$\\ln L(\\lambda) = n\\ln\\lambda - \\lambda \\sum_{i=1}^n x_i$\n3. 求导令 0：$\\frac{n}{\\lambda} - \\sum_{i=1}^n x_i = 0$\n4. 解得 $\\hat{\\lambda} = \\frac{n}{\\sum x_i} = \\frac{1}{\\bar{x}}$，故极大似然估计量为 $\\hat{\\lambda}_{MLE} = \\frac{1}{\\bar{X}}$。",
+        "trapRule": "MLE 必走「连乘→取ln→求导令0」四步；若参数出现在定义域边界（如 $U(0,\\theta)$），导数不为 0 时按单调性直接取边界极值！",
+        "twin": {
+          "prompt": "【高频反套路】若总体改为均匀分布 $X \\sim U(0, \\theta)$，求导还能令 0 吗？$\\hat{\\theta}_{MLE}$ 等于什么？",
+          "answer": "不能！似然函数 $L(\\theta) = \\theta^{-n}$（仅当 $\\theta \\ge \\max_i x_i$ 时非零），关于 $\\theta$ 严格单调递减，故在左边界取最大值：$\\hat{\\theta}_{MLE} = \\max(X_1, \\dots, X_n)$。"
+        }
+      },
+      "courseSlug": "prob-stat",
+      "examTrack": "paper"
+    },
+    {
+      "id": "Q5",
+      "type": "code",
+      "language": "cpp",
+      "courseSlug": "dsa",
+      "examTrack": "lab",
+      "examStyle": "multi-file",
+      "timeLimitMs": 1000,
+      "memoryLimitMb": 32,
+      "difficulty": "L2",
+      "priority": "P0",
+      "topic": "单链表原地反转（多文件补全）",
+      "source": "数构实验上机 · 多文件",
+      "points": 15,
+      "sampleInput": "5\n1 2 3 4 5\n",
+      "prompt": "## 题目描述\n给定一个单链表的头指针 `head`，请在不额外分配节点空间的前提下，将该单链表**原地反转**并返回新的头指针。\n\n要求时间复杂度为 $O(n)$，辅助空间复杂度为 $O(1)$，务必正确处理**空链表**（$n=0$）和**单节点**（$n=1$）边界情况。\n\n## 实现任务\n提交 `ReverseList.cpp`，实现头文件中声明的函数（`main.cpp` 与 `ListNode.h` 为只读评测文件，不可修改）：\n\n```cpp\nListNode* reverseList(ListNode* head);\n```\n\n`main.cpp` 会按顺序读入节点个数 `n` 与 `n` 个整数构造单链表，调用 `reverseList` 后输出反转后的序列（空链表输出 `EMPTY`）。\n\n## 样例输入 / 输出\n```text\n输入:\n5\n1 2 3 4 5\n\n输出:\n5 4 3 2 1\n```",
+      "diagram": {
+        "kind": "graph",
+        "caption": "三指针迭代反转：prev / curr / nxt（先保存 nxt，再把 curr->next 指向 prev）",
+        "width": 560,
+        "height": 120,
+        "directed": true,
+        "nodes": [
+          {
+            "id": "n0",
+            "x": 60,
+            "y": 66,
+            "label": "null",
+            "color": "muted"
+          },
+          {
+            "id": "n1",
+            "x": 165,
+            "y": 66,
+            "label": "1",
+            "sub": "prev",
+            "color": "green"
+          },
+          {
+            "id": "n2",
+            "x": 280,
+            "y": 66,
+            "label": "2",
+            "sub": "curr",
+            "highlight": true,
+            "color": "amber"
+          },
+          {
+            "id": "n3",
+            "x": 395,
+            "y": 66,
+            "label": "3",
+            "sub": "nxt",
+            "color": "accent"
+          },
+          {
+            "id": "n4",
+            "x": 500,
+            "y": 66,
+            "label": "4"
+          }
+        ],
+        "edges": [
+          {
+            "from": "n1",
+            "to": "n0",
+            "color": "green",
+            "highlight": true
+          },
+          {
+            "from": "n2",
+            "to": "n1",
+            "color": "amber",
+            "dashed": true,
+            "label": "改指"
+          },
+          {
+            "from": "n3",
+            "to": "n4"
+          }
+        ]
+      },
+      "files": [
+        {
+          "name": "ReverseList.cpp",
+          "content": "#include \"ListNode.h\"\n\nListNode* reverseList(ListNode* head) {\n    // 请在此补全原地反转单链表实现\n    return head;\n}\n",
+          "readonly": false
+        },
+        {
+          "name": "main.cpp",
+          "content": "#include <iostream>\n#include \"ListNode.h\"\n\nint main() {\n    std::ios::sync_with_stdio(false);\n    std::cin.tie(nullptr);\n\n    int n;\n    if (!(std::cin >> n)) return 0;\n\n    ListNode dummy(0);\n    ListNode* tail = &dummy;\n    for (int i = 0; i < n; ++i) {\n        int x;\n        std::cin >> x;\n        tail->next = new ListNode(x);\n        tail = tail->next;\n    }\n\n    ListNode* res = reverseList(dummy.next);\n    if (!res) {\n        std::cout << \"EMPTY\\n\";\n        return 0;\n    }\n\n    bool first = true;\n    while (res) {\n        if (!first) std::cout << \" \";\n        std::cout << res->val;\n        first = false;\n        res = res->next;\n    }\n    std::cout << \"\\n\";\n    return 0;\n}\n",
+          "readonly": true
+        },
+        {
+          "name": "ListNode.h",
+          "content": "#ifndef LIST_NODE_H\n#define LIST_NODE_H\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    explicit ListNode(int x) : val(x), next(nullptr) {}\n};\n\nListNode* reverseList(ListNode* head);\n\n#endif // LIST_NODE_H\n",
+          "readonly": true
+        }
+      ],
+      "referenceCode": "#include \"ListNode.h\"\n\nListNode* reverseList(ListNode* head) {\n    ListNode* prev = nullptr;\n    ListNode* curr = head;\n    while (curr != nullptr) {\n        ListNode* nxt = curr->next;\n        curr->next = prev;\n        prev = curr;\n        curr = nxt;\n    }\n    return prev;\n}\n",
+      "testCases": [
+        {
+          "name": "常规多节点",
+          "input": "5\n1 2 3 4 5\n",
+          "expectedOutput": "5 4 3 2 1"
+        },
+        {
+          "name": "单节点边界",
+          "input": "1\n42\n",
+          "expectedOutput": "42"
+        },
+        {
+          "name": "空链表边界",
+          "input": "0\n",
+          "expectedOutput": "EMPTY"
+        }
+      ],
+      "hints": [
+        "先点右上角 `ListNode.h` 确认结构体字段 `val` / `next`，再在 `ReverseList.cpp` 定义 `prev = nullptr, curr = head`。",
+        "四句口诀：存后继 (`nxt = curr->next`) → 改指向 (`curr->next = prev`) → 移 `prev` → 移 `curr`；循环结束返回 `prev`。"
+      ],
+      "emergency": {
+        "concept": "单链表原地反转的本质是**三指针滑窗**（`prev`, `curr`, `nxt`），时间 $O(n)$、空间 $O(1)$。\n口诀：**先存后继，再改指向，双针右移，返回 `prev`**。\n高频坑点：多文件工程忘了 `#include \"ListNode.h\"`；或循环结束后误返回 `curr`（此时 `curr == nullptr`）。",
+        "firstStep": "在 `ReverseList.cpp` 顶部写 `#include \"ListNode.h\"`，再写 `ListNode *prev = nullptr, *curr = head; while (curr) { ... }`。",
+        "solution": "```cpp\n#include \"ListNode.h\"\n\nListNode* reverseList(ListNode* head) {\n    ListNode* prev = nullptr;\n    ListNode* curr = head;\n    while (curr != nullptr) {\n        ListNode* nxt = curr->next;\n        curr->next = prev;\n        prev = curr;\n        curr = nxt;\n    }\n    return prev;\n}\n```",
+        "trapRule": "多文件题务必引入对应头文件；反转链表循环结束时 `curr` 必为 `nullptr`，新头节点永远是 `prev`！",
+        "twin": {
+          "prompt": "若题目改为仅反转链表第 $m$ 到第 $n$ 个节点，需要额外记录哪两个锚点指针？",
+          "answer": "需要记录第 $m-1$ 个节点 `pre`（可用哑节点 `dummy` 统一处理 $m=1$）和反转前的第 $m$ 个节点 `tail`。"
+        }
+      }
+    },
+    {
+      "id": "Q6",
+      "type": "code",
+      "language": "cpp",
+      "courseSlug": "dsa",
+      "examTrack": "lab",
+      "examStyle": "single-file",
+      "timeLimitMs": 1000,
+      "memoryLimitMb": 32,
+      "difficulty": "L1",
+      "priority": "P0",
+      "topic": "有效括号匹配（单文件 main.cpp）",
+      "source": "数构实验上机 · 单文件",
+      "points": 15,
+      "sampleInput": "3\n()[]{}\n([)]\n{[]}\n",
+      "prompt": "## 题目描述\n给定 $T$ 组仅包含字符 `(`、`)`、`[`、`]`、`{`、`}` 的非空字符串 $s$，判断每个字符串中的括号是否有效闭合。\n\n有效字符串需满足：\n1. 左括号必须用相同类型的右括号闭合；\n2. 左括号必须以正确的顺序闭合；\n3. 每个右括号都有一个对应的相同类型的左括号。\n\n## 实现任务\n本题为**单文件完整作答模式**，右侧仅提供空白 `main.cpp`，请自行包含头文件并编写完整 `main()` 与标准输入输出。\n\n## 输入格式\n第一行一个整数 $T$（$1 \\le T \\le 100$），接下来 $T$ 行每行一个仅含括号的字符串（长度 $\\le 10^4$）。\n\n## 输出格式\n对每组数据输出一行，有效输出 `YES`，否则输出 `NO`。\n\n## 样例输入 / 输出\n```text\n输入:\n3\n()[]{}\n([)]\n{[]}\n\n输出:\nYES\nNO\nYES\n```",
+      "files": [
+        {
+          "name": "main.cpp",
+          "content": "",
+          "readonly": false
+        }
+      ],
+      "referenceCode": "#include <iostream>\n#include <stack>\n#include <string>\nusing namespace std;\n\nbool isValid(const string& s) {\n    stack<char> st;\n    for (char c : s) {\n        if (c == '(' || c == '[' || c == '{') {\n            st.push(c);\n        } else {\n            if (st.empty()) return false;\n            char top = st.top();\n            if ((c == ')' && top != '(') ||\n                (c == ']' && top != '[') ||\n                (c == '}' && top != '{')) {\n                return false;\n            }\n            st.pop();\n        }\n    }\n    return st.empty();\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    int T;\n    if (!(cin >> T)) return 0;\n    while (T--) {\n        string s;\n        cin >> s;\n        cout << (isValid(s) ? \"YES\" : \"NO\") << \"\\n\";\n    }\n    return 0;\n}\n",
+      "testCases": [
+        {
+          "name": "样例常规三组",
+          "input": "3\n()[]{}\n([)]\n{[]}\n",
+          "expectedOutput": "YES\nNO\nYES"
+        },
+        {
+          "name": "右括号先出现与残留左括号",
+          "input": "4\n)\n(\n((())\n{[()]}\n",
+          "expectedOutput": "NO\nNO\nNO\nYES"
+        },
+        {
+          "name": "深层嵌套",
+          "input": "2\n(((([[[{{{}}}]]]))))\n((([)))\n",
+          "expectedOutput": "YES\nNO"
+        }
+      ],
+      "hints": [
+        "使用 `std::stack<char>`：遇到左括号入栈；遇到右括号先检查 `!st.empty()` 再比对栈顶类型。",
+        "遍历结束后别忘了检查 `st.empty()`，否则 `\"((\"` 会被误判为 `YES`！"
+      ],
+      "emergency": {
+        "concept": "括号匹配是**栈（LIFO）**的经典应用：最近未匹配的左括号必须最先被右括号匹配，时间 $O(|s|)$、空间 $O(|s|)$。\n高频坑点：遇到右括号时未判空直接 `st.top()` 导致 RE（段错误）；或循环结束后忘了判 `st.empty()`。",
+        "firstStep": "单文件题先写 `#include <iostream>`、`#include <stack>`、`#include <string>` 与 `while (T--)` 读入框架。",
+        "solution": "```cpp\n#include <iostream>\n#include <stack>\n#include <string>\nusing namespace std;\n\nbool isValid(const string& s) {\n    stack<char> st;\n    for (char c : s) {\n        if (c == '(' || c == '[' || c == '{') {\n            st.push(c);\n        } else {\n            if (st.empty()) return false;\n            char top = st.top();\n            if ((c == ')' && top != '(') ||\n                (c == ']' && top != '[') ||\n                (c == '}' && top != '{')) {\n                return false;\n            }\n            st.pop();\n        }\n    }\n    return st.empty();\n}\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    int T;\n    if (!(cin >> T)) return 0;\n    while (T--) {\n        string s;\n        cin >> s;\n        cout << (isValid(s) ? \"YES\" : \"NO\") << \"\\n\";\n    }\n    return 0;\n}\n```",
+        "trapRule": "取 `st.top()` 前必判 `!st.empty()`；扫描结束必判 `st.empty()`！",
+        "twin": {
+          "prompt": "若字符串中只含一种小括号 `(` 和 `)`，如何把空间复杂度优化到 $O(1)$？",
+          "answer": "用一个整型计数器 `cnt` 代替栈：遇 `(` 加 1，遇 `)` 减 1；过程中若 `cnt < 0` 立即返回 `false`，最后判断 `cnt == 0`。"
+        }
+      }
+    }
+  ]
+}

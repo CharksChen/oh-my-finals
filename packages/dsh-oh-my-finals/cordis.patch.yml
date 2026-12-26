@@ -1,0 +1,5 @@
+# dsh-oh-my-finals bundle patch: mounts both the Host service (REST API + System Prompt)
+# and the Client full-screen Learning Studio UI in DeepSeek Harness 0.3.0+.
+- insert:
+    - id: oh-my-finals
+      name: dsh-oh-my-finals
