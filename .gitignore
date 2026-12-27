@@ -12,6 +12,10 @@ __pycache__/
 # Local tablet cast temporary captures
 .omf-cast/
 
+# Auto-unpacked bundled adb binaries (source archives live as *.gz in bin/)
+packages/dsh-oh-my-finals/bin/*/adb
+packages/dsh-oh-my-finals/bin/*/adb.exe
+
 # Optional: 如果这是公开仓库且不想把老师的私有课件/真题误提交上去，取消下方两行注释即可
 # courses/*/materials/*
 # !courses/*/materials/.gitkeep

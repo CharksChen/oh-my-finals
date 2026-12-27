@@ -10,7 +10,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PANEL_ID = 'oh-my-finals';
-    const STYLE_TAG_ID = 'dsh-oh-my-finals-styles-v8';
+    const STYLE_TAG_ID = 'dsh-oh-my-finals-styles-v10';
     const KATEX_CSS_ID = 'dsh-oh-my-finals-katex-css';
     const KATEX_JS_ID = 'dsh-oh-my-finals-katex-js';
     const API_BASE = '/api/oh-my-finals';
@@ -152,6 +152,10 @@ int main() {
           return h('svg', p, h('rect', { x: 4, y: 4, width: 16, height: 16, rx: 2 }), h('rect', { x: 9, y: 9, width: 6, height: 6 }), h('line', { x1: 9, y1: 1, x2: 9, y2: 4 }), h('line', { x1: 15, y1: 1, x2: 15, y2: 4 }), h('line', { x1: 9, y1: 20, x2: 9, y2: 23 }), h('line', { x1: 15, y1: 20, x2: 15, y2: 23 }), h('line', { x1: 20, y1: 9, x2: 23, y2: 9 }), h('line', { x1: 20, y1: 14, x2: 23, y2: 14 }), h('line', { x1: 1, y1: 9, x2: 4, y2: 9 }), h('line', { x1: 1, y1: 14, x2: 4, y2: 14 }));
         case 'edit':
           return h('svg', p, h('path', { d: 'M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7' }), h('path', { d: 'M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z' }));
+        case 'help':
+          return h('svg', p, h('circle', { cx: 12, cy: 12, r: 10 }), h('path', { d: 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3' }), h('line', { x1: 12, y1: 17, x2: 12.01, y2: 17 }));
+        case 'wifi':
+          return h('svg', p, h('path', { d: 'M5 12.55a11 11 0 0 1 14.08 0' }), h('path', { d: 'M1.42 9a16 16 0 0 1 21.16 0' }), h('path', { d: 'M8.53 16.11a6 6 0 0 1 6.95 0' }), h('line', { x1: 12, y1: 20, x2: 12.01, y2: 20 }));
         default:
           return null;
       }
@@ -1162,7 +1166,7 @@ body:not([data-ds-dark-theme]) .omf-mx-pg {
 }
 .omf-cast-frame-box {
   flex: 1;
-  min-height: 240px;
+  min-height: 220px;
   border-radius: 10px;
   border: 1px solid var(--omf-border);
   background: var(--omf-surface);
@@ -1172,15 +1176,118 @@ body:not([data-ds-dark-theme]) .omf-mx-pg {
   justify-content: center;
   overflow: hidden;
   position: relative;
-  padding: 10px;
+  padding: 8px;
+}
+.omf-cast-frame-box.fit-width {
+  overflow-y: auto;
+  overflow-x: hidden;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 6px;
 }
 .omf-cast-media {
+  width: auto;
+  height: auto;
   max-width: 100%;
   max-height: 100%;
   border-radius: 6px;
   object-fit: contain;
   display: block;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
 }
+.omf-cast-frame-box.fit-width .omf-cast-media {
+  width: 100%;
+  height: auto;
+  max-height: none;
+}
+.omf-cast-split {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  background: var(--omf-bg);
+}
+.omf-cast-tabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--omf-bg);
+  border: 1px solid var(--omf-border);
+  gap: 2px;
+}
+.omf-cast-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--omf-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+.omf-cast-tab:hover { color: var(--omf-text); background: var(--omf-hover); }
+.omf-cast-tab.active {
+  background: var(--omf-surface-3);
+  color: var(--omf-text);
+  font-weight: 600;
+}
+.omf-guide-card {
+  border-radius: 12px;
+  border: 1px solid var(--omf-border-strong);
+  background: var(--omf-surface);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.omf-guide-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--omf-border);
+  background: var(--omf-bg);
+  color: var(--omf-text);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  transition: border-color 0.12s, background 0.12s;
+}
+.omf-guide-opt:hover { border-color: var(--omf-brand); background: var(--omf-brand-soft); }
+.omf-cap-section-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--omf-dim);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 2px 0;
+}
+.omf-cap-other-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px dashed var(--omf-border-strong);
+  background: transparent;
+  color: var(--omf-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+.omf-cap-other-toggle:hover { background: var(--omf-hover); color: var(--omf-text); }
 
 /* ===== Redesigned In-Page Right AI Tutor Sidebar (Native DeepSeek / Cursor / Claude Aesthetic) ===== */
 .omf-ai-drawer {
@@ -1908,13 +2015,92 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
   background: var(--omf-brand-soft);
   color: var(--omf-text);
 }
+
+/* Native Window / Screen / Device Capture Picker (Priority #1 inside TabletCastWorkbench!) */
+.omf-cap-picker {
+  width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--omf-surface);
+  border: 1px solid var(--omf-border-strong);
+  overflow: hidden;
+}
+.omf-cap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.omf-cap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+.omf-cap-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--omf-border);
+  background: var(--omf-bg);
+  color: var(--omf-text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.omf-cap-item:hover:not(:disabled) {
+  background: var(--omf-surface-2);
+  border-color: var(--omf-border-strong);
+}
+.omf-cap-item.rec {
+  border-color: rgba(86, 134, 254, 0.35);
+  background: rgba(86, 134, 254, 0.06);
+}
+.omf-cap-item.rec:hover:not(:disabled) {
+  border-color: var(--omf-brand);
+  background: var(--omf-brand-soft);
+}
+.omf-cap-item.active {
+  border-color: var(--omf-green);
+  background: var(--omf-green-soft);
+}
+.omf-cap-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--omf-surface);
+  border: 1px solid var(--omf-border);
+  color: var(--omf-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.omf-cap-item.rec .omf-cap-icon {
+  color: var(--omf-brand);
+  border-color: rgba(86, 134, 254, 0.3);
+}
+.omf-cap-item.active .omf-cap-icon {
+  color: var(--omf-green);
+  border-color: rgba(78, 209, 126, 0.35);
+}
 `;
 
     // ===== Assets Loader =====
     let katexReadyPromise = null;
     function ensureAssets() {
       if (typeof document === 'undefined') return Promise.resolve();
-      ['dsh-oh-my-finals-styles', 'dsh-oh-my-finals-styles-v2', 'dsh-oh-my-finals-styles-v3', 'dsh-oh-my-finals-styles-v4', 'dsh-oh-my-finals-styles-v5', 'dsh-oh-my-finals-styles-v6', 'dsh-oh-my-finals-styles-v7'].forEach(id => {
+      ['dsh-oh-my-finals-styles', 'dsh-oh-my-finals-styles-v2', 'dsh-oh-my-finals-styles-v3', 'dsh-oh-my-finals-styles-v4', 'dsh-oh-my-finals-styles-v5', 'dsh-oh-my-finals-styles-v6', 'dsh-oh-my-finals-styles-v7', 'dsh-oh-my-finals-styles-v8', 'dsh-oh-my-finals-styles-v9'].forEach(id => {
         const old = document.getElementById(id);
         if (old) old.remove();
       });
@@ -2786,108 +2972,640 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       );
     }
 
-    // ===== Cross-Platform LAN & USB Tablet Cast Workbench (For Big Step Questions) =====
-    function TabletCastWorkbench({ castStatus, platform, onStartLan, onStopLan, onUsbDirect, onSelectIp, onLaunchScrcpy, onClearFrame, onPushLocalDataUrl, onGradeWithAi, onClose, showToast, grading }) {
-      const [showQr, setShowQr] = useState(true);
-      const [streamActive, setStreamActive] = useState(false);
+    // ===== Priority-#1 USB / LAN / Clean-Window Tablet Cast Workbench + First-Run Onboarding + Aspect-Fit Viewer =====
+    const CAST_ONBOARD_KEY = 'dsh_omf_cast_onboarded_v1';
+    const PINNED_CAST_APPS_KEY = 'dsh_omf_pinned_cast_apps_v1';
+
+    function loadPinnedCastApps() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(PINNED_CAST_APPS_KEY) || '[]');
+        return Array.isArray(arr) ? arr.filter(Boolean) : [];
+      } catch { return []; }
+    }
+
+    const EXPECTED_CAPTURE_ENGINE = 5;
+
+    function b64ToBytes(b64) {
+      if (!b64) return null;
+      try {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      } catch { return null; }
+    }
+
+    function buildAvcC(sps, pps) {
+      if (!sps || sps.length < 4 || !pps || !pps.length) return null;
+      const out = new Uint8Array(11 + sps.length + pps.length);
+      let o = 0;
+      out[o++] = 0x01;
+      out[o++] = sps[1];
+      out[o++] = sps[2];
+      out[o++] = sps[3];
+      out[o++] = 0xff; // 4-byte NAL length prefix (lengthSizeMinusOne = 3)
+      out[o++] = 0xe1; // 1 SPS
+      out[o++] = (sps.length >> 8) & 0xff;
+      out[o++] = sps.length & 0xff;
+      out.set(sps, o); o += sps.length;
+      out[o++] = 0x01; // 1 PPS
+      out[o++] = (pps.length >> 8) & 0xff;
+      out[o++] = pps.length & 0xff;
+      out.set(pps, o);
+      return out;
+    }
+
+    function annexBToAvcc(bytes, stripParamSets) {
+      const scs = [];
+      for (let i = 0; i < bytes.length - 2; i++) {
+        if (bytes[i] === 0 && bytes[i + 1] === 0) {
+          if (bytes[i + 2] === 1) { scs.push([i, 3]); i += 2; }
+          else if (i + 3 < bytes.length && bytes[i + 2] === 0 && bytes[i + 3] === 1) { scs.push([i, 4]); i += 3; }
+        }
+      }
+      if (!scs.length) return null;
+      const nals = [];
+      let total = 0;
+      for (let i = 0; i < scs.length; i++) {
+        const start = scs[i][0] + scs[i][1];
+        const end = i + 1 < scs.length ? scs[i + 1][0] : bytes.length;
+        if (end <= start) continue;
+        const nt = bytes[start] & 0x1f;
+        if (stripParamSets && (nt === 7 || nt === 8)) continue;
+        const slice = bytes.subarray(start, end);
+        nals.push(slice);
+        total += 4 + slice.length;
+      }
+      if (!total) return null;
+      const out = new Uint8Array(total);
+      const dv = new DataView(out.buffer);
+      let off = 0;
+      for (const n of nals) {
+        dv.setUint32(off, n.length, false);
+        off += 4;
+        out.set(n, off);
+        off += n.length;
+      }
+      return out;
+    }
+
+    function TabletCastWorkbench({ castStatus, questionId, questionType, platform, castLeftPct, onSetCastLeftPct, onStartLan, onStopLan, onUsbDirect, onSelectIp, onClearFrame, onPushLocalDataUrl, onGradeWithAi, onClose, showToast, grading }) {
+      const [showGuide, setShowGuide] = useState(() => {
+        try { return localStorage.getItem(CAST_ONBOARD_KEY) !== '1'; } catch { return true; }
+      });
+      const [connTab, setConnTab] = useState('usb'); // 'usb' | 'lan' | 'window'
+      const [showQr, setShowQr] = useState(false);
+      const [showPicker, setShowPicker] = useState(true);
+      const [showOtherWindows, setShowOtherWindows] = useState(false);
+      const [winQuery, setWinQuery] = useState('');
+      const [pinnedApps, setPinnedApps] = useState(() => loadPinnedCastApps());
+      const [sources, setSources] = useState([]);
+      const [binInfo, setBinInfo] = useState(null);
+      const [backendStale, setBackendStale] = useState(false);
+      const [sourcesLoading, setSourcesLoading] = useState(false);
+      const [capBusy, setCapBusy] = useState(false);
+      const [snapBusy, setSnapBusy] = useState(false);
+      const [wirelessBusy, setWirelessBusy] = useState(false);
+      const [wirelessAddr, setWirelessAddr] = useState('');
+      const [showPairFields, setShowPairFields] = useState(false);
+      const [pairAddr, setPairAddr] = useState('');
+      const [pairCode, setPairCode] = useState('');
+      const [fitMode, setFitMode] = useState('contain'); // 'contain' | 'width'
+      const [h264Quality, setH264Quality] = useState('native'); // 'native' | 'hd' | 'smooth'
+      const [naturalDim, setNaturalDim] = useState(null); // { w, h }
+      const [nativeCap, setNativeCap] = useState(() => (castStatus && castStatus.nativeCapture) || { running: false, activeTarget: null, streamMode: 'image', streamId: 0, savedPageCount: 0, permissionRequired: false, lastError: null });
+      const [h264HasFrame, setH264HasFrame] = useState(false);
+      const [h264Status, setH264Status] = useState(null); // { state, message }
+      const [h264Stats, setH264Stats] = useState({ fps: 0, mode: '硬件' });
+      const [h264Fallback, setH264Fallback] = useState(false);
+      const [capNotice, setCapNotice] = useState(null); // { message, permissionRequired }
       const [usbBusy, setUsbBusy] = useState(false);
       const [usbHint, setUsbHint] = useState('');
       const [displayedSrc, setDisplayedSrc] = useState('');
       const [viewPage, setViewPage] = useState(0); // 0 = live latest, >=1 = specific page number
-      const videoRef = useRef(null);
-      const streamRef = useRef(null);
       const fileInputRef = useRef(null);
+      const videoCanvasRef = useRef(null);
+      const imgBusyRef = useRef(false);
+      const imgPendingUrlRef = useRef('');
+      const blobUrlRef = useRef('');
+      const autoTabPickedRef = useRef(false);
       const pasteShortcut = platform === 'win32' ? 'Ctrl+V' : '⌘V';
 
-      // Flicker-free double-buffered image preload for 6 FPS real-time mid-stroke streaming + multi-page browse!
+      const finishGuide = (targetTab) => {
+        try { localStorage.setItem(CAST_ONBOARD_KEY, '1'); } catch {}
+        setShowGuide(false);
+        if (targetTab) setConnTab(targetTab);
+        setShowPicker(true);
+      };
+
+      const rememberPinnedApp = (owner) => {
+        const clean = String(owner || '').trim();
+        if (!clean) return;
+        setPinnedApps(prev => {
+          if (prev.some(x => x.toLowerCase() === clean.toLowerCase())) return prev;
+          const next = [clean, ...prev].slice(0, 8);
+          try { localStorage.setItem(PINNED_CAST_APPS_KEY, JSON.stringify(next)); } catch {}
+          return next;
+        });
+      };
+
+      // Sync nativeCapture status from SSE/poll status updates
+      useEffect(() => {
+        if (castStatus && castStatus.nativeCapture) {
+          setNativeCap(castStatus.nativeCapture);
+        }
+      }, [castStatus && castStatus.nativeCapture]);
+
+      const loadSources = useCallback(async (overridePinned) => {
+        setSourcesLoading(true);
+        try {
+          const apps = overridePinned || pinnedApps;
+          const qs = apps && apps.length ? ('?pinnedApps=' + encodeURIComponent(apps.join(','))) : '';
+          const r = await fetch(API_BASE + '/capture/sources' + qs, { cache: 'no-store' });
+          const d = await r.json();
+          if (r.ok && d && Array.isArray(d.sources)) {
+            setSources(d.sources);
+            setBackendStale(!d.engineVersion || Number(d.engineVersion) < EXPECTED_CAPTURE_ENGINE);
+            if (d.binInfo) setBinInfo(d.binInfo);
+            if (d.status) setNativeCap(d.status);
+            // Smart initial tab selection on first scan: pick whichever already has a live connection!
+            if (!autoTabPickedRef.current) {
+              autoTabPickedRef.current = true;
+              const hasUsb = d.sources.some(s => s.kind === 'adb' && s.transport === 'usb');
+              const hasLan = d.sources.some(s => s.kind === 'adb' && s.transport === 'lan');
+              const hasProjWin = d.sources.some(s => s.category === 'projection' || s.category === 'display-ext');
+              if (hasProjWin && !hasUsb && !hasLan) setConnTab('window');
+              else if (hasLan && !hasUsb) setConnTab('lan');
+              else if (hasUsb) setConnTab('usb');
+              else if (hasProjWin) setConnTab('window');
+            }
+          }
+        } catch {}
+        finally { setSourcesLoading(false); }
+      }, [pinnedApps]);
+
+      // Auto-scan available USB devices, LAN devices & projection windows immediately on open!
+      useEffect(() => {
+        loadSources();
+      }, [loadSources]);
+
+      // Clean up native capture loop & blob URL on unmount
+      useEffect(() => () => {
+        if (blobUrlRef.current) { try { URL.revokeObjectURL(blobUrlRef.current); } catch {} blobUrlRef.current = ''; }
+        fetch(API_BASE + '/capture/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+      }, []);
+
+      // Hardware WebCodecs H.264 Live Video Player (USB & LAN Android ~80-150ms, 30-60fps, zero scrcpy!)
+      const isH264StreamMode = Boolean(
+        nativeCap && nativeCap.running && nativeCap.streamMode === 'h264' && !h264Fallback && typeof VideoDecoder !== 'undefined'
+      );
+      const h264StreamId = (nativeCap && nativeCap.streamId) || 0;
+
+      useEffect(() => {
+        if (!isH264StreamMode || !h264StreamId) {
+          setH264HasFrame(false);
+          setH264Status(null);
+          setH264Stats({ fps: 0, mode: '硬件' });
+          return;
+        }
+        let aborted = false;
+        const ctrl = new AbortController();
+        let decoder = null;
+        let configured = false;
+        let useAvcc = false;
+        let waitingForKey = true;
+        let accelMode = 'prefer-hardware';
+        let lastCfg = { codec: 'avc1.640028', sps: null, pps: null };
+        let lastKeyRaw = null; // { data, tsMs }
+        let framesIn = 0;
+        let framesOut = 0;
+        let fpsFrames = 0;
+        let lastDimKey = '';
+        let stallTimer = null;
+
+        const fpsTimer = setInterval(() => {
+          if (!aborted) {
+            setH264Stats({ fps: fpsFrames, mode: accelMode === 'prefer-software' ? '软解' : '硬件' });
+            fpsFrames = 0;
+          }
+        }, 1000);
+
+        const resetDecoder = () => {
+          if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+          if (decoder) { try { decoder.close(); } catch {} decoder = null; }
+          configured = false;
+          waitingForKey = true;
+        };
+
+        const submitChunk = (rawAnnexB, isKey, tsMs) => {
+          if (!decoder || !configured || decoder.state !== 'configured') return;
+          if (isKey) {
+            lastKeyRaw = { data: rawAnnexB, tsMs };
+            waitingForKey = false;
+          }
+          if (waitingForKey) return;
+          const payload = useAvcc ? annexBToAvcc(rawAnnexB, true) : rawAnnexB;
+          if (!payload || !payload.byteLength) return;
+          try {
+            framesIn += 1;
+            decoder.decode(new EncodedVideoChunk({
+              type: isKey ? 'key' : 'delta',
+              timestamp: tsMs * 1000,
+              data: payload,
+            }));
+            if (framesOut === 0 && accelMode === 'prefer-hardware' && !stallTimer) {
+              stallTimer = setTimeout(() => {
+                stallTimer = null;
+                if (!aborted && framesIn > 0 && framesOut === 0 && accelMode === 'prefer-hardware') {
+                  accelMode = 'prefer-software';
+                  ensureDecoder(lastCfg, true);
+                }
+              }, 550);
+            }
+          } catch {
+            if (accelMode === 'prefer-hardware') {
+              accelMode = 'prefer-software';
+              ensureDecoder(lastCfg, true);
+            } else {
+              resetDecoder();
+            }
+          }
+        };
+
+        const ensureDecoder = async (cfgObj, replayKey = false) => {
+          if (cfgObj) {
+            lastCfg = {
+              codec: cfgObj.codec || lastCfg.codec || 'avc1.640028',
+              sps: cfgObj.sps || lastCfg.sps,
+              pps: cfgObj.pps || lastCfg.pps,
+            };
+          }
+          const avcC = buildAvcC(lastCfg.sps, lastCfg.pps);
+          const candidates = [lastCfg.codec, 'avc1.640028', 'avc1.4d4028', 'avc1.42c028'].filter(Boolean);
+          let chosenConfig = null;
+          let chosenAvcc = false;
+
+          // Prefer universal ISO AVCC (description: avcC) for rock-solid Apple VideoToolbox & Chromium decode!
+          for (const c of candidates) {
+            if (avcC) {
+              const tryAvcc = { codec: c, description: avcC, hardwareAcceleration: accelMode, optimizeForLatency: true };
+              try {
+                const sup = await VideoDecoder.isConfigSupported(tryAvcc);
+                if (sup && sup.supported) { chosenConfig = tryAvcc; chosenAvcc = true; break; }
+              } catch {}
+            }
+            const tryAnnex = { codec: c, avc: { format: 'annexb' }, hardwareAcceleration: accelMode, optimizeForLatency: true };
+            try {
+              const sup = await VideoDecoder.isConfigSupported(tryAnnex);
+              if (sup && sup.supported) { chosenConfig = tryAnnex; chosenAvcc = false; break; }
+            } catch {}
+          }
+          if (!chosenConfig) {
+            chosenConfig = avcC
+              ? { codec: lastCfg.codec || 'avc1.640028', description: avcC, hardwareAcceleration: 'prefer-software', optimizeForLatency: true }
+              : { codec: lastCfg.codec || 'avc1.42c028', avc: { format: 'annexb' }, hardwareAcceleration: 'prefer-software', optimizeForLatency: true };
+            chosenAvcc = Boolean(avcC);
+            accelMode = 'prefer-software';
+          }
+
+          resetDecoder();
+          useAvcc = chosenAvcc;
+          decoder = new VideoDecoder({
+            output: (vf) => {
+              try {
+                framesOut += 1;
+                fpsFrames += 1;
+                if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+                const canvas = videoCanvasRef.current;
+                if (canvas) {
+                  const w = vf.displayWidth || vf.codedWidth || 0;
+                  const h = vf.displayHeight || vf.codedHeight || 0;
+                  if (w && h) {
+                    if (canvas.width !== w || canvas.height !== h) {
+                      canvas.width = w;
+                      canvas.height = h;
+                    }
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) ctx.drawImage(vf, 0, 0, w, h);
+                    const dk = w + 'x' + h;
+                    if (dk !== lastDimKey) {
+                      lastDimKey = dk;
+                      setNaturalDim({ w, h });
+                    }
+                    setH264HasFrame(true);
+                  }
+                }
+              } finally {
+                try { vf.close(); } catch {}
+              }
+            },
+            error: () => {
+              if (!aborted && accelMode === 'prefer-hardware') {
+                accelMode = 'prefer-software';
+                ensureDecoder(lastCfg, true);
+              } else {
+                resetDecoder();
+              }
+            },
+          });
+          decoder.configure(chosenConfig);
+          configured = true;
+          waitingForKey = true;
+          if (replayKey && lastKeyRaw) {
+            submitChunk(lastKeyRaw.data, true, lastKeyRaw.tsMs);
+          }
+        };
+
+        (async () => {
+          try {
+            const resp = await fetch(API_BASE + '/capture/adb-video?sid=' + h264StreamId, {
+              signal: ctrl.signal,
+              cache: 'no-store',
+            });
+            if (!resp.ok || !resp.body) return;
+            const reader = resp.body.getReader();
+            let acc = new Uint8Array(0);
+            const td = new TextDecoder();
+
+            while (!aborted) {
+              const { done, value } = await reader.read();
+              if (done || aborted) break;
+              if (!value || !value.byteLength) continue;
+              const merged = new Uint8Array(acc.byteLength + value.byteLength);
+              merged.set(acc, 0);
+              merged.set(value, acc.byteLength);
+              acc = merged;
+
+              let off = 0;
+              while (off < acc.byteLength) {
+                const pktType = acc[off];
+                if (pktType === 0) { off += 1; continue; }
+                const hdrLen = (pktType === 2 || pktType === 3) ? 9 : 5;
+                if (acc.byteLength - off < hdrLen) break;
+                const dv = new DataView(acc.buffer, acc.byteOffset + off, hdrLen);
+                const payloadLen = dv.getUint32(1, false);
+                if (acc.byteLength - off < hdrLen + payloadLen) break;
+
+                if (pktType === 1) {
+                  try {
+                    const cfg = JSON.parse(td.decode(acc.subarray(off + 5, off + 5 + payloadLen)));
+                    await ensureDecoder({
+                      codec: cfg && cfg.codec,
+                      sps: b64ToBytes(cfg && cfg.spsBase64),
+                      pps: b64ToBytes(cfg && cfg.ppsBase64),
+                    }, false);
+                  } catch {}
+                } else if (pktType === 4) {
+                  try {
+                    const st = JSON.parse(td.decode(acc.subarray(off + 5, off + 5 + payloadLen)));
+                    if (st && st.state === 'fallback') {
+                      setH264Fallback(true);
+                      ctrl.abort();
+                      return;
+                    }
+                    setH264Status(st);
+                  } catch {}
+                } else if (pktType === 2 || pktType === 3) {
+                  const tsMs = dv.getUint32(5, false);
+                  const isKey = pktType === 2;
+                  const chunkData = acc.slice(off + 9, off + 9 + payloadLen);
+                  if (!configured && isKey) {
+                    await ensureDecoder(lastCfg, false);
+                  }
+                  submitChunk(chunkData, isKey, tsMs);
+                }
+                off += hdrLen + payloadLen;
+              }
+              if (off > 0) acc = acc.slice(off);
+            }
+          } catch {}
+        })();
+
+        return () => {
+          aborted = true;
+          clearInterval(fpsTimer);
+          try { ctrl.abort(); } catch {}
+          resetDecoder();
+        };
+      }, [isH264StreamMode, h264StreamId]);
+
+      // Non-preemptive single-flight Blob image pump (zero starvation & zero double-fetch for Window Capture / Scratchpad / Fallback!)
       const latestFrameId = castStatus && castStatus.frame ? castStatus.frame.id : 0;
       const totalPages = (castStatus && castStatus.frame && castStatus.frame.pageCount) || 1;
       useEffect(() => { setViewPage(0); }, [latestFrameId]);
-      useEffect(() => {
-        if (!latestFrameId) { setDisplayedSrc(''); return; }
-        let cancelled = false;
-        const nextUrl = API_BASE + '/cast/frame?v=' + latestFrameId + (viewPage > 0 ? ('&page=' + viewPage) : '');
-        const pre = new Image();
-        pre.onload = () => { if (!cancelled) setDisplayedSrc(nextUrl); };
-        pre.src = nextUrl;
-        return () => { cancelled = true; };
-      }, [latestFrameId, viewPage]);
 
-      // Clean up display capture on unmount
-      useEffect(() => () => {
-        if (streamRef.current) {
-          streamRef.current.getTracks().forEach(t => { try { t.stop(); } catch {} });
-          streamRef.current = null;
+      const pumpImageUrl = useCallback(async (url) => {
+        if (!url) return;
+        if (imgBusyRef.current) {
+          imgPendingUrlRef.current = url;
+          return;
+        }
+        imgBusyRef.current = true;
+        let targetUrl = url;
+        try {
+          while (targetUrl) {
+            imgPendingUrlRef.current = '';
+            try {
+              const r = await fetch(targetUrl, { cache: 'default' });
+              if (r.ok && r.status !== 204) {
+                const blob = await r.blob();
+                const objUrl = URL.createObjectURL(blob);
+                const pre = new Image();
+                await new Promise((res) => { pre.onload = res; pre.onerror = res; pre.src = objUrl; });
+                const oldUrl = blobUrlRef.current;
+                blobUrlRef.current = objUrl;
+                setDisplayedSrc(objUrl);
+                if (pre.naturalWidth && pre.naturalHeight) {
+                  setNaturalDim({ w: pre.naturalWidth, h: pre.naturalHeight });
+                }
+                if (oldUrl && oldUrl !== objUrl) {
+                  setTimeout(() => { try { URL.revokeObjectURL(oldUrl); } catch {} }, 1500);
+                }
+              }
+            } catch {}
+            targetUrl = imgPendingUrlRef.current;
+          }
+        } finally {
+          imgBusyRef.current = false;
         }
       }, []);
 
-      // Auto-hide QR card once a live tablet frame arrives (user can toggle back anytime)
       useEffect(() => {
-        if (castStatus && castStatus.frame && castStatus.frame.id > 0) setShowQr(false);
-      }, [castStatus && castStatus.frame && castStatus.frame.id]);
+        if (!latestFrameId) {
+          imgPendingUrlRef.current = '';
+          setDisplayedSrc('');
+          if (!isH264StreamMode) setNaturalDim(null);
+          return;
+        }
+        // Skip redundant image fetches while H.264 hardware canvas is actively displaying live video (unless previewing a saved page!)
+        if (isH264StreamMode && h264HasFrame && viewPage === 0) return;
+        const nextUrl = API_BASE + '/cast/frame?v=' + latestFrameId + (viewPage > 0 ? ('&page=' + viewPage) : '');
+        pumpImageUrl(nextUrl);
+      }, [latestFrameId, viewPage, isH264StreamMode, h264HasFrame, pumpImageUrl]);
 
-      const startWindowCapture = async () => {
+      const prevFrameIdRef = useRef(0);
+      useEffect(() => {
+        if (latestFrameId > 0 && prevFrameIdRef.current === 0) {
+          setShowQr(false);
+          setShowPicker(false);
+          setShowGuide(false);
+        }
+        prevFrameIdRef.current = latestFrameId;
+      }, [latestFrameId]);
+
+      const startNativeCapture = async (src, overrideQuality) => {
+        if (!src || capBusy) return;
+        const chosenQ = overrideQuality || h264Quality || 'native';
+        if (overrideQuality) setH264Quality(overrideQuality);
+        setCapBusy(true);
+        setCapNotice(null);
+        setUsbHint('');
+        setH264Fallback(false);
+        setH264HasFrame(false);
+        setH264Status(null);
+        if (src.kind === 'window' && src.category === 'other' && src.owner) {
+          rememberPinnedApp(src.owner);
+        }
         try {
-          if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
-            showToast('当前环境不支持窗口捕获，请使用「局域网扫码」或「传图」');
+          const r = await fetch(API_BASE + '/capture/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              target: src,
+              questionId: questionId || null,
+              preferImageOnly: typeof VideoDecoder === 'undefined',
+              quality: chosenQ,
+            }),
+          });
+          const d = await r.json();
+          if (d && d.status) setNativeCap(d.status);
+          if (!r.ok || !d.ok) {
+            setCapNotice({
+              message: (d && d.error) || '捕获失败，请重试或切换连接方式',
+              permissionRequired: Boolean(d && d.permissionRequired),
+            });
             return;
           }
-          const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
-          if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
-          streamRef.current = stream;
-          setStreamActive(true);
+          try { localStorage.setItem(CAST_ONBOARD_KEY, '1'); } catch {}
+          setShowGuide(false);
+          setShowPicker(false);
           setShowQr(false);
-          stream.getVideoTracks()[0]?.addEventListener('ended', () => {
-            streamRef.current = null;
-            setStreamActive(false);
-          });
-          requestAnimationFrame(() => {
-            if (videoRef.current) {
-              videoRef.current.srcObject = stream;
-              videoRef.current.play().catch(() => {});
-            }
-          });
-          showToast('已捕获投屏窗口，写完直接点「AI 判题指导」即可读图批改');
+          showToast('已开启实时投屏：' + (src.label || '投屏') + '，写完直接点「AI 判题」');
         } catch (err) {
-          if (err && err.name !== 'NotAllowedError') showToast('窗口捕获未开启：' + (err.message || err));
+          setCapNotice({ message: '启动捕获失败：' + (err.message || err), permissionRequired: false });
+        } finally {
+          setCapBusy(false);
         }
       };
 
-      const stopWindowCapture = () => {
-        if (streamRef.current) {
-          streamRef.current.getTracks().forEach(t => t.stop());
-          streamRef.current = null;
-        }
-        setStreamActive(false);
+      const stopNativeCapture = async () => {
+        try {
+          const r = await fetch(API_BASE + '/capture/stop', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clearPages: false }),
+          });
+          const d = await r.json();
+          if (d && d.status) setNativeCap(d.status);
+          setH264HasFrame(false);
+          setH264Status(null);
+          showToast('已停止实时捕获');
+        } catch {}
       };
 
-      const captureVideoToDataUrl = () => {
-        const v = videoRef.current;
-        if (!v || !v.videoWidth || !v.videoHeight) return null;
-        const maxW = 1600;
-        const scale = Math.min(1, maxW / v.videoWidth);
-        const cw = Math.round(v.videoWidth * scale);
-        const ch = Math.round(v.videoHeight * scale);
-        const c = document.createElement('canvas');
-        c.width = cw;
-        c.height = ch;
-        c.getContext('2d').drawImage(v, 0, 0, cw, ch);
-        return c.toDataURL('image/png');
+      const triggerWirelessAdb = async (payload) => {
+        if (wirelessBusy) return;
+        setWirelessBusy(true);
+        setCapNotice(null);
+        try {
+          const r = await fetch(API_BASE + '/capture/adb-wireless', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload || {}),
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok) {
+            setCapNotice({ message: (d && d.error) || '无线直连失败', permissionRequired: false });
+            return;
+          }
+          if (Array.isArray(d.sources)) setSources(d.sources);
+          else await loadSources();
+          setConnTab('lan');
+          setWirelessAddr('');
+          setPairAddr('');
+          setPairCode('');
+          showToast(d.message || '局域网无线直连成功！');
+          // Auto-start capturing the newly connected wireless ADB device!
+          const newlyAdded = (d.sources || []).find(s => s.kind === 'adb' && s.serial === d.wirelessSerial);
+          if (newlyAdded) startNativeCapture(newlyAdded);
+        } catch (err) {
+          setCapNotice({ message: '无线直连异常：' + (err.message || err), permissionRequired: false });
+        } finally {
+          setWirelessBusy(false);
+        }
+      };
+
+      const saveCurrentPageSnapshot = async () => {
+        if (snapBusy) return;
+        setSnapBusy(true);
+        try {
+          const r = await fetch(API_BASE + '/capture/snapshot', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ questionId: questionId || null }),
+          });
+          const d = await r.json();
+          if (d && d.status) setNativeCap(d.status);
+          if (!r.ok || !d.ok) throw new Error((d && d.error) || '保存失败');
+          showToast('已将当前画面存为第 ' + d.savedPageCount + ' 页（点 AI 判题时将与后续页面一并发送）');
+        } catch (err) {
+          showToast('存页失败：' + (err.message || err));
+        } finally {
+          setSnapBusy(false);
+        }
+      };
+
+      const openMacPermission = async () => {
+        await fetch(API_BASE + '/capture/open-permission', { method: 'POST' }).catch(() => {});
+        showToast('已打开系统设置，勾选 DeepSeek Harness 后重启即可捕获桌面窗口');
       };
 
       const handleGradeClick = async () => {
-        if (streamActive) {
-          const dataUrl = captureVideoToDataUrl();
-          if (!dataUrl) { showToast('等待投屏画面就绪...'); return; }
-          await onPushLocalDataUrl(dataUrl, 'window-capture');
-          await onGradeWithAi(dataUrl);
+        if (nativeCap && nativeCap.running) {
+          try {
+            const r = await fetch(API_BASE + '/capture/grade-snap', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ questionId: questionId || null }),
+            });
+            const d = await r.json();
+            if (d && d.status) setNativeCap(d.status);
+            if (!r.ok || !d.ok) {
+              if (h264HasFrame && videoCanvasRef.current) {
+                const snapUrl = videoCanvasRef.current.toDataURL('image/png');
+                await onGradeWithAi(snapUrl);
+                return;
+              }
+              showToast((d && d.error) || '抓取高清画面失败');
+              return;
+            }
+          } catch (err) {
+            if (h264HasFrame && videoCanvasRef.current) {
+              const snapUrl = videoCanvasRef.current.toDataURL('image/png');
+              await onGradeWithAi(snapUrl);
+              return;
+            }
+            showToast('抓取高清画面失败：' + (err.message || err));
+            return;
+          }
+          await onGradeWithAi(null);
           return;
         }
         if (castStatus && castStatus.frame) {
           await onGradeWithAi(null);
           return;
         }
-        showToast('请先通过平板扫码投屏、捕获投屏窗口或粘贴/上传手写图');
+        showToast('请先通过 USB、局域网或捕获窗口接入平板画面');
       };
 
       const handleFileUpload = (file) => {
@@ -2897,6 +3615,8 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           if (typeof reader.result === 'string') {
             await onPushLocalDataUrl(reader.result, 'local-upload');
             setShowQr(false);
+            setShowPicker(false);
+            setShowGuide(false);
           }
         };
         reader.readAsDataURL(file);
@@ -2916,86 +3636,360 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
       const frameMeta = castStatus && castStatus.frame;
       const isLanRunning = !!(castStatus && castStatus.running);
-      const hasContent = streamActive || !!frameMeta;
+      const isNativeRunning = Boolean(nativeCap && nativeCap.running);
+      const hasContent = isNativeRunning || !!frameMeta;
+      const savedSnapCnt = (nativeCap && nativeCap.savedPageCount) || 0;
+
+      // Partition sources cleanly by USB / LAN / Window (filtering unrelated desktop programs!)
+      const usbDevices = sources.filter(s => s.kind === 'adb' && s.transport === 'usb');
+      const lanAdbDevices = sources.filter(s => s.kind === 'adb' && s.transport === 'lan');
+      const recommendedWindows = sources.filter(s => s.category === 'projection' || s.category === 'display-ext');
+      const otherWindowsAll = sources.filter(s => s.category === 'other');
+      const filteredOtherWindows = winQuery.trim()
+        ? otherWindowsAll.filter(s => (s.label + ' ' + (s.owner || '')).toLowerCase().includes(winQuery.trim().toLowerCase()))
+        : otherWindowsAll;
+      const adbFallbackSource = usbDevices[0] || lanAdbDevices[0] || null;
+      const isCastWide = typeof castLeftPct === 'number' && castLeftPct <= 40;
+
+      const renderSourceRow = (src) => {
+        const isActive = isNativeRunning && nativeCap.activeTarget && nativeCap.activeTarget.key === src.key;
+        const iconNm = src.kind === 'adb' ? (src.transport === 'lan' ? 'wifi' : 'usb') : 'monitor';
+        return h('button', {
+          key: src.key,
+          className: 'omf-cap-item' + (isActive ? ' active' : (src.recommended ? ' rec' : '')),
+          disabled: capBusy,
+          onClick: () => startNativeCapture(src),
+        },
+          h('span', { className: 'omf-cap-icon' }, h(Icon, { name: iconNm, size: 15 })),
+          h('div', { style: { flex: 1, minWidth: 0 } },
+            h('div', { style: { fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, src.label),
+            h('div', { style: { fontSize: 11, color: 'var(--omf-dim)', fontFamily: 'var(--omf-mono)', marginTop: 1 } }, src.subLabel || '')
+          ),
+          h('span', { className: 'omf-chip ' + (isActive ? 'ac' : (src.recommended ? 'code' : '')) }, isActive ? '捕获中' : (src.badge || '窗口'))
+        );
+      };
 
       return h('div', { className: 'omf-ide-right', onPaste: handlePaste, tabIndex: 0, style: { outline: 'none' } },
-        // Top Toolbar (primary CTA + close always visible at any width!)
+        // Top Toolbar: Status + Width Preset + Onboarding Help + AI Grade CTA + Close
         h('div', { className: 'omf-ide-bar' },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 0 } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 } },
             h(Icon, { name: 'tablet', size: 14 }),
             h('span', { style: { fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap' } }, '平板投屏'),
-            h('span', { className: 'omf-chip ' + (hasContent ? 'ac' : (isLanRunning ? 'code' : '')) },
-              streamActive ? '窗口捕获中' : (frameMeta ? (frameMeta.live ? ('实时同步 #' + frameMeta.id) : (totalPages > 1 ? ('已同步 · 共 ' + totalPages + ' 页') : ('已同步 #' + frameMeta.id))) : (isLanRunning ? '待扫码' : '未开启'))
+            h('span', { className: 'omf-chip ' + (hasContent ? 'ac' : (isLanRunning ? 'code' : '')), style: { overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 175 } },
+              isNativeRunning
+                ? ('实时 · ' + ((nativeCap.activeTarget && nativeCap.activeTarget.label) || '已连接'))
+                : (frameMeta
+                    ? (frameMeta.live ? ('实时同步 #' + frameMeta.id) : (totalPages > 1 ? ('已同步 · 共 ' + totalPages + ' 页') : ('已同步 #' + frameMeta.id)))
+                    : (isLanRunning ? '扫码就绪' : '待连接'))
             )
           ),
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 } },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 } },
+            onSetCastLeftPct ? h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-ghost',
+              onClick: () => onSetCastLeftPct(isCastWide ? 50 : 35),
+              title: isCastWide ? '恢复左右 1:1 均分（也可拖拽中轴自由调宽）' : '加宽投屏区占比（也可拖拽中轴自由调宽）',
+              style: { fontSize: 11.5, padding: '0 6px' },
+            }, isCastWide ? '均分' : '加宽') : null,
+            h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-ghost',
+              onClick: () => setShowGuide(g => !g),
+              title: '查看首次连接引导（USB / 局域网 / 窗口捕获）',
+              style: { width: 26, padding: 0 },
+            }, h(Icon, { name: 'help', size: 13 })),
             h('button', {
               className: 'omf-btn omf-btn-sm omf-btn-cta',
               disabled: grading || !hasContent,
               onClick: handleGradeClick,
-              title: '自动抓取当前平板手写画面并交由右侧 AI 逐行判题指导',
+              title: questionType === 'step' ? '抓取高清画面交由 AI 按评分细则逐行批改' : '抓取平板演算草稿交由 AI 核对思路与选项',
             }, h(Icon, { name: 'sparkles', size: 13 }), grading ? '判题中...' : 'AI 判题'),
-            onClose ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onClose, title: '关闭投屏面板', style: { padding: '0 5px' } }, h(Icon, { name: 'close', size: 13 })) : null
+            onClose ? h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-ghost',
+              onClick: () => { stopNativeCapture(); onClose(); },
+              title: '关闭投屏面板',
+              style: { padding: '0 5px' },
+            }, h(Icon, { name: 'close', size: 13 })) : null
           )
         ),
 
-        // Source Controls Strip (Cross-platform macOS & Windows: USB Direct + LAN QR + Window Capture + Upload)
-        h('div', { className: 'omf-cast-subbar' },
-          h('button', {
-            className: 'omf-btn omf-btn-sm ' + (castStatus && castStatus.usbConnectedDevice ? 'omf-btn-green' : ''),
-            disabled: usbBusy,
-            onClick: async () => {
-              setUsbBusy(true);
-              setUsbHint('');
-              try {
-                const res = await onUsbDirect();
-                if (res && !res.ok && res.error) setUsbHint(res.error);
-              } finally { setUsbBusy(false); }
-            },
-            title: '安卓数据线直连（通过 adb reverse 免 Wi-Fi，自动在平板打开手写草稿纸；支持 macOS 与 Windows）',
-          }, h(Icon, { name: 'usb', size: 12 }), usbBusy ? '连接中...' : (castStatus && castStatus.usbConnectedDevice ? 'USB 已连' : 'USB 直连')),
-          h('button', {
-            className: 'omf-btn omf-btn-sm ' + (isLanRunning && showQr ? 'omf-btn-brand' : ''),
-            onClick: async () => {
-              if (!isLanRunning) { await onStartLan(); setShowQr(true); }
-              else setShowQr(q => !q);
-            },
-            title: '开启/显示局域网或 USB 网络共享扫码二维码',
-          }, h(Icon, { name: 'qr', size: 12 }), isLanRunning ? (showQr ? '收起码' : '扫码') : '扫码投屏'),
-          h('button', {
-            className: 'omf-btn omf-btn-sm ' + (streamActive ? 'omf-btn-red' : ''),
-            onClick: streamActive ? stopWindowCapture : startWindowCapture,
-            title: '捕获电脑上的平板镜像窗口（scrcpy / 随航 / AirPlay / 投屏软件）',
-          }, h(Icon, { name: 'monitor', size: 12 }), streamActive ? '停止捕获' : '捕获窗口'),
-          castStatus && castStatus.scrcpyAvailable && !streamActive ? h('button', {
-            className: 'omf-btn omf-btn-sm omf-btn-ghost',
-            onClick: onLaunchScrcpy,
-            title: '一键启动本机 scrcpy 全屏镜像安卓平板',
-          }, '启 scrcpy') : null,
-          h('button', {
-            className: 'omf-btn omf-btn-sm',
-            onClick: () => fileInputRef.current && fileInputRef.current.click(),
-            title: '选择本地图片，或直接 ' + pasteShortcut + ' 粘贴截屏',
-          }, h(Icon, { name: 'image', size: 12 }), '传图'),
-          h('input', {
-            ref: fileInputRef, type: 'file', accept: 'image/*', style: { display: 'none' },
-            onChange: (e) => { handleFileUpload(e.target.files && e.target.files[0]); e.target.value = ''; },
-          })
+        // Clear 3-Way Connection Strip: [ USB 直连 | 局域网 | 捕获窗口 ] + Live Controls (存一页 / 停止 / 传图)
+        h('div', { className: 'omf-cast-subbar', style: { justifyContent: 'space-between' } },
+          h('div', { className: 'omf-cast-tabs', role: 'tablist' },
+            [
+              ['usb', 'usb', 'USB 直连', usbDevices.length],
+              ['lan', 'wifi', '局域网', lanAdbDevices.length],
+              ['window', 'monitor', '捕获窗口', recommendedWindows.length],
+            ].map(([tk, ic, lbl, cnt]) =>
+              h('button', {
+                key: tk,
+                role: 'tab',
+                'aria-selected': connTab === tk,
+                className: 'omf-cast-tab' + (connTab === tk ? ' active' : ''),
+                onClick: () => {
+                  setConnTab(tk);
+                  setShowGuide(false);
+                  setShowPicker(true);
+                  loadSources();
+                },
+              },
+                h(Icon, { name: ic, size: 12 }),
+                h('span', null, lbl),
+                cnt > 0 ? h('span', { style: { fontFamily: 'var(--omf-mono)', fontSize: 10, color: connTab === tk ? 'var(--omf-brand)' : 'var(--omf-dim)' } }, String(cnt)) : null
+              )
+            )
+          ),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
+            isNativeRunning ? h('button', {
+              className: 'omf-btn omf-btn-sm',
+              disabled: snapBusy,
+              onClick: saveCurrentPageSnapshot,
+              title: '多页书写时先存当前页，翻页写完再点 AI 判题即可全部发送',
+            }, h(Icon, { name: 'plus', size: 12 }), savedSnapCnt > 0 ? ('存页(' + savedSnapCnt + ')') : '存一页') : null,
+            isNativeRunning ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-red', onClick: stopNativeCapture }, '停止') : null,
+            hasContent && !showPicker && !showGuide ? h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-ghost',
+              onClick: () => { setShowPicker(true); loadSources(); },
+            }, '换源') : null,
+            h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-ghost',
+              onClick: () => fileInputRef.current && fileInputRef.current.click(),
+              title: '选择本地图片，或直接 ' + pasteShortcut + ' 粘贴截屏',
+              style: { padding: '0 6px' },
+            }, h(Icon, { name: 'image', size: 12 })),
+            h('input', {
+              ref: fileInputRef, type: 'file', accept: 'image/*', style: { display: 'none' },
+              onChange: (e) => { handleFileUpload(e.target.files && e.target.files[0]); e.target.value = ''; },
+            })
+          )
         ),
 
         // Body Stage
         h('div', { className: 'omf-cast-stage' },
+          // First-Run Onboarding Guide (reopenable via ?)
+          showGuide ? h('div', { className: 'omf-guide-card' },
+            h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 } },
+              h('div', null,
+                h('div', { style: { fontWeight: 600, fontSize: 13.5 } }, '首次使用 · 平板投屏与 AI 读图判题引导'),
+                h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)', marginTop: 2 } }, '所有选择 / 填空 / 大题均可投屏草稿或推导，拖动中间分隔条可自由调整投屏占比。')
+              ),
+              h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => finishGuide(null), style: { width: 24, padding: 0 } }, h(Icon, { name: 'close', size: 12 }))
+            ),
+            binInfo ? h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+              h('span', { className: 'omf-chip ' + (binInfo.adbPath ? 'ac' : 'p0') },
+                'adb：' + (binInfo.adbPath ? (binInfo.adbBundled ? '内置已就绪（USB + 局域网原画直采可用）' : '本机已就绪（USB + 局域网原画直采可用）') : '未检测到（放进插件 bin/ 即可开箱即用）')
+              )
+            ) : null,
+            h('button', { className: 'omf-guide-opt', onClick: () => finishGuide('usb') },
+              h('span', { className: 'omf-cap-icon', style: { color: 'var(--omf-brand)' } }, h(Icon, { name: 'usb', size: 15 })),
+              h('div', { style: { flex: 1 } },
+                h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '1. USB 数据线直连（推荐安卓 · 原画直采 / 免录屏权限）'),
+                h('div', { style: { fontSize: 11.5, color: 'var(--omf-muted)', marginTop: 2 } }, '平板开启「开发者选项 → USB 调试」插线即识别，直接原画直采无遮挡；也支持一键转成局域网无线后拔线。')
+              )
+            ),
+            h('button', { className: 'omf-guide-opt', onClick: () => finishGuide('lan') },
+              h('span', { className: 'omf-cap-icon', style: { color: 'var(--omf-brand)' } }, h(Icon, { name: 'wifi', size: 15 })),
+              h('div', { style: { flex: 1 } },
+                h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '2. 局域网无线连接（免数据线 · 安卓 / iPad 通用）'),
+                h('div', { style: { fontSize: 11.5, color: 'var(--omf-muted)', marginTop: 2 } }, '安卓支持局域网无线 ADB 原画直采（免数据线、免第三方投屏软件）；任意平板也可用「零 App 扫码手写纸」同 Wi-Fi 秒连。')
+              )
+            ),
+            h('button', { className: 'omf-guide-opt', onClick: () => finishGuide('window') },
+              h('span', { className: 'omf-cap-icon', style: { color: 'var(--omf-brand)' } }, h(Icon, { name: 'monitor', size: 15 })),
+              h('div', { style: { flex: 1 } },
+                h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '3. 捕获电脑投影窗口（iPad 随航 / AirPlay / 幕享 / 笔记 App）'),
+                h('div', { style: { fontSize: 11.5, color: 'var(--omf-muted)', marginTop: 2 } }, '已自动过滤微信/终端/浏览器等无关窗口，默认只展示投屏软件窗口与外接扩展屏。')
+              )
+            ),
+            h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
+              h('button', { className: 'omf-btn omf-btn-sm omf-btn-cta', onClick: () => finishGuide(connTab) }, '开始连接')
+            )
+          ) : null,
+
+          // Stale Backend Notice (only refreshing the webview does NOT reload Node.js host plugin files!)
+          backendStale ? h('div', { className: 'omf-ai-notice', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 } },
+            h('span', null, platform === 'win32'
+              ? '检测到后台插件仍为旧版引擎（仅刷新页面不会重载后台）。请彻底退出并重新打开 DeepSeek Harness，即可启用毫秒级 H.264 实时投屏！'
+              : '检测到后台插件仍为旧版引擎（仅按 ⌘R 刷新不会重载 Node 后台）。请按 ⌘Q 完全退出并重新打开 DeepSeek Harness，即可启用毫秒级 H.264 实时投屏！'
+            ),
+            h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setBackendStale(false), style: { padding: '0 4px', height: 20 } }, h(Icon, { name: 'close', size: 11 }))
+          ) : null,
+
+          // Permission / Capture Notice
+          capNotice ? h('div', { className: 'omf-ai-notice', style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+            h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 } },
+              h('span', null, capNotice.message),
+              h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setCapNotice(null), style: { padding: '0 4px', height: 20 } }, h(Icon, { name: 'close', size: 11 }))
+            ),
+            capNotice.permissionRequired ? h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+              adbFallbackSource ? h('button', {
+                className: 'omf-btn omf-btn-sm omf-btn-cta',
+                disabled: capBusy,
+                onClick: () => startNativeCapture(adbFallbackSource),
+              }, h(Icon, { name: 'tablet', size: 12 }), '改用设备原画直采（免录屏权限）') : null,
+              platform === 'darwin' ? h('button', {
+                className: 'omf-btn omf-btn-sm',
+                onClick: openMacPermission,
+              }, '打开 macOS 录屏权限设置') : null
+            ) : null
+          ) : null,
+
           usbHint ? h('div', { className: 'omf-ai-notice', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 } },
             h('span', null, usbHint),
             h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setUsbHint(''), style: { padding: '0 4px', height: 20 } }, h(Icon, { name: 'close', size: 11 }))
           ) : null,
 
-          // LAN / USB-Tethering QR Card (with multi-adapter IP selector!)
-          isLanRunning && showQr && castStatus.url ? h('div', { className: 'omf-cast-qr-card' },
+          // ===== TAB 1: USB 直连 =====
+          !showGuide && connTab === 'usb' && (showPicker || !hasContent) ? h('div', { className: 'omf-cap-picker' },
+            h('div', { className: 'omf-cap-head' },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
+                h('strong', { style: { fontSize: 12.5 } }, 'USB 有线直连（免 Wi-Fi · 原画无损）'),
+                binInfo && binInfo.adbBundled ? h('span', { className: 'omf-chip ac' }, '内置 adb') : null
+              ),
+              h('div', { style: { display: 'flex', gap: 4 } },
+                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources() }, h(Icon, { name: 'refresh', size: 12 }), sourcesLoading ? '扫描中...' : '刷新'),
+                hasContent ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setShowPicker(false), style: { padding: '0 5px' } }, h(Icon, { name: 'close', size: 12 })) : null
+              )
+            ),
+            usbDevices.length > 0
+              ? h('div', { className: 'omf-cap-list' },
+                  usbDevices.map(dev => h('div', { key: dev.key, style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                    renderSourceRow(dev),
+                    h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 2 } },
+                      h('button', {
+                        className: 'omf-btn omf-btn-sm',
+                        disabled: wirelessBusy,
+                        onClick: () => triggerWirelessAdb({ serial: dev.serial }),
+                        title: '自动开启平板无线调试并直连，成功后即可拔掉数据线在局域网无线直采',
+                      }, h(Icon, { name: 'wifi', size: 12 }), wirelessBusy ? '切换中...' : '转为局域网无线（可拔线）'),
+                      h('button', {
+                        className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                        disabled: usbBusy,
+                        onClick: async () => {
+                          setUsbBusy(true); setUsbHint('');
+                          try { const res = await onUsbDirect(); if (res && !res.ok && res.error) setUsbHint(res.error); }
+                          finally { setUsbBusy(false); }
+                        },
+                      }, '打开 USB 内置手写纸')
+                    )
+                  ))
+                )
+              : h('div', { style: { padding: '14px 10px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 } },
+                  h('div', { style: { fontSize: 12.5, fontWeight: 500 } }, '暂未检测到 USB 数据线连接的安卓平板'),
+                  h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)' } }, '请插上数据线并确认平板已开启「USB 调试」且点击「允许调试」，然后点右上角「刷新」。如果使用 Wi-Fi 或 iPad，请切到上方「局域网」或「捕获窗口」。')
+                )
+          ) : null,
+
+          // ===== TAB 2: 局域网无线连接 =====
+          !showGuide && connTab === 'lan' && (showPicker || !hasContent) ? h('div', { className: 'omf-cap-picker' },
+            h('div', { className: 'omf-cap-head' },
+              h('strong', { style: { fontSize: 12.5 } }, '局域网无线连接（无线 ADB 直采 / 扫码手写纸）'),
+              h('div', { style: { display: 'flex', gap: 4 } },
+                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources() }, h(Icon, { name: 'refresh', size: 12 }), '刷新'),
+                hasContent ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setShowPicker(false), style: { padding: '0 5px' } }, h(Icon, { name: 'close', size: 12 })) : null
+              )
+            ),
+
+            // 2A. Wireless ADB Direct Capture (Zero third-party projection app needed!)
+            h('div', { className: 'omf-cap-section-lbl' },
+              h('span', null, '方式 A · 安卓局域网无线原画直采（免数据线）'),
+              usbDevices.length > 0 ? h('button', {
+                className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                style: { height: 22, padding: '0 6px', fontSize: 11, color: 'var(--omf-brand)' },
+                disabled: wirelessBusy,
+                onClick: () => triggerWirelessAdb({ serial: usbDevices[0].serial }),
+              }, wirelessBusy ? '转换中...' : '一键把已插 USB 转无线') : null
+            ),
+            lanAdbDevices.length > 0 ? h('div', { className: 'omf-cap-list' }, lanAdbDevices.map(renderSourceRow)) : null,
+            h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
+              h('input', {
+                className: 'omf-input',
+                style: { flex: 1, height: 30, fontSize: 12 },
+                placeholder: '输入平板局域网 IP:端口（如 192.168.1.25:5555）',
+                value: wirelessAddr,
+                onChange: (e) => setWirelessAddr(e.target.value),
+                onKeyDown: (e) => { if (e.key === 'Enter' && wirelessAddr.trim()) triggerWirelessAdb({ mode: 'connect', address: wirelessAddr, pairAddress: pairAddr, pairCode }); },
+              }),
+              h('button', {
+                className: 'omf-btn omf-btn-sm omf-btn-brand',
+                disabled: wirelessBusy || !wirelessAddr.trim(),
+                onClick: () => triggerWirelessAdb({ mode: 'connect', address: wirelessAddr, pairAddress: pairAddr, pairCode }),
+              }, wirelessBusy ? '连接中...' : '直连')
+            ),
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: 'var(--omf-dim)' } },
+              h('span', null, '安卓 11+ 可在平板「开发者选项 → 无线调试」查看 IP 与端口'),
+              h('button', {
+                className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                style: { height: 20, padding: '0 5px', fontSize: 11 },
+                onClick: () => setShowPairFields(v => !v),
+              }, showPairFields ? '收起配对码' : '首次配对码')
+            ),
+            showPairFields ? h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 120px', gap: 6 } },
+              h('input', { className: 'omf-input', style: { height: 28, fontSize: 11.5 }, placeholder: '配对 IP:端口', value: pairAddr, onChange: e => setPairAddr(e.target.value) }),
+              h('input', { className: 'omf-input', style: { height: 28, fontSize: 11.5 }, placeholder: '6 位配对码', value: pairCode, onChange: e => setPairCode(e.target.value) })
+            ) : null,
+
+            // 2B. Zero-App LAN QR Scratchpad (iPad / Android Universal)
+            h('div', { style: { borderTop: '1px solid var(--omf-border)', paddingTop: 8, marginTop: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+              h('div', null,
+                h('div', { style: { fontSize: 12, fontWeight: 600 } }, '方式 B · 零 App 扫码手写纸（iPad / 安卓通用）'),
+                h('div', { style: { fontSize: 11, color: 'var(--omf-dim)' } }, '平板浏览器扫码即写，支持横线/方格/点阵纸与多页同步')
+              ),
+              h('button', {
+                className: 'omf-btn omf-btn-sm ' + (isLanRunning && showQr ? 'omf-btn-brand' : ''),
+                onClick: async () => {
+                  if (!isLanRunning) { await onStartLan(); setShowQr(true); }
+                  else setShowQr(q => !q);
+                },
+              }, h(Icon, { name: 'qr', size: 12 }), isLanRunning ? (showQr ? '收起码' : '显示码') : '生成二维码')
+            )
+          ) : null,
+
+          // ===== TAB 3: 捕获电脑投影窗口（已自动过滤无关程序！） =====
+          !showGuide && connTab === 'window' && (showPicker || !hasContent) ? h('div', { className: 'omf-cap-picker' },
+            h('div', { className: 'omf-cap-head' },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
+                h('strong', { style: { fontSize: 12.5 } }, '已识别投屏窗口与外接屏幕'),
+                h('span', { className: 'omf-chip code' }, '已滤无关程序')
+              ),
+              h('div', { style: { display: 'flex', gap: 4 } },
+                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources() }, h(Icon, { name: 'refresh', size: 12 }), sourcesLoading ? '扫描中...' : '刷新'),
+                hasContent ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setShowPicker(false), style: { padding: '0 5px' } }, h(Icon, { name: 'close', size: 12 })) : null
+              )
+            ),
+
+            recommendedWindows.length > 0
+              ? h('div', { className: 'omf-cap-list' }, recommendedWindows.map(renderSourceRow))
+              : h('div', { style: { padding: '12px 8px', textAlign: 'center', fontSize: 12, color: 'var(--omf-muted)' } },
+                  '暂未检测到常见投屏窗口（AirPlay / 随航 / 幕享 / 乐播 / 笔记 App / 外接扩展屏）。如果你用的软件不在默认列表，请点下方展开并搜索，选中一次后以后会自动记住置顶。'
+                ),
+
+            otherWindowsAll.length > 0 ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 } },
+              h('button', {
+                className: 'omf-cap-other-toggle',
+                onClick: () => setShowOtherWindows(v => !v),
+              },
+                h('span', null, (showOtherWindows ? '收起' : '展开') + '其他运行中桌面窗口（另有 ' + otherWindowsAll.length + ' 个，已默认折叠防干扰）'),
+                h(Icon, { name: 'chevron-down', size: 12 })
+              ),
+              showOtherWindows ? h('input', {
+                className: 'omf-input',
+                style: { height: 28, fontSize: 12, fontFamily: 'inherit' },
+                placeholder: '按软件名或窗口标题过滤...',
+                value: winQuery,
+                onChange: (e) => setWinQuery(e.target.value),
+              }) : null,
+              showOtherWindows ? h('div', { className: 'omf-cap-list', style: { maxHeight: 190 } },
+                filteredOtherWindows.length > 0
+                  ? filteredOtherWindows.map(renderSourceRow)
+                  : h('div', { style: { padding: 10, textAlign: 'center', fontSize: 11.5, color: 'var(--omf-dim)' } }, '无匹配窗口')
+              ) : null
+            ) : null
+          ) : null,
+
+          // Secondary LAN QR Card (inside 局域网 tab when user clicks 生成二维码)
+          !showGuide && isLanRunning && showQr && castStatus.url ? h('div', { className: 'omf-cast-qr-card' },
             castStatus.qrSvg ? h('div', { className: 'omf-qr-box', dangerouslySetInnerHTML: { __html: castStatus.qrSvg } }) : null,
             h('div', { style: { flex: 1, minWidth: 160, display: 'flex', flexDirection: 'column', gap: 6 } },
-              h('div', { style: { fontWeight: 600, fontSize: 13 } }, '平板扫码打开手写纸（零 App · Wi-Fi / USB 共享）'),
-              h('div', { style: { fontSize: 12, color: 'var(--omf-muted)' } }, '支持横线/方格/点阵纸（擦除不伤网格）、长按自动变橡皮、笔细滑条与防误触；也支持点上方「USB 直连」免 Wi-Fi 直通。'),
+              h('div', { style: { fontWeight: 600, fontSize: 13 } }, '平板扫码打开零 App 手写纸'),
               (castStatus.allIps && castStatus.allIps.length > 1) ? h('div', { style: { display: 'flex', gap: 4, flexWrap: 'wrap' } },
                 castStatus.allIps.map(item =>
                   h('button', {
@@ -3017,37 +4011,76 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             )
           ) : null,
 
-          // Live Video Stream OR Flicker-Free Real-Time Synced Frame OR Empty Guide
-          h('div', { className: 'omf-cast-frame-box' },
-            streamActive
-              ? h('video', { ref: videoRef, className: 'omf-cast-media', autoPlay: true, playsInline: true, muted: true })
-              : frameMeta
+          // Live Aspect-Ratio-Exact Mirror Frame Preview (Hardware WebCodecs H.264 Canvas OR Non-Preemptive Image)
+          hasContent ? h('div', { className: 'omf-cast-frame-box' + (fitMode === 'width' ? ' fit-width' : '') },
+            isH264StreamMode ? h('canvas', {
+              ref: videoCanvasRef,
+              className: 'omf-cast-media',
+              style: {
+                display: (h264HasFrame && viewPage === 0) ? 'block' : 'none',
+                aspectRatio: naturalDim ? (naturalDim.w + ' / ' + naturalDim.h) : undefined,
+              },
+            }) : null,
+            (!isH264StreamMode || !h264HasFrame || viewPage > 0) ? (
+              frameMeta
                 ? h('img', {
                     className: 'omf-cast-media',
-                    src: displayedSrc || (API_BASE + '/cast/frame?v=' + frameMeta.id),
-                    alt: '平板手写解答画面',
+                    src: displayedSrc || (API_BASE + '/cast/frame?v=' + frameMeta.id + (viewPage > 0 ? ('&page=' + viewPage) : '')),
+                    alt: '实时投屏画面（原比例）',
                   })
-                : h('div', { style: { textAlign: 'center', maxWidth: 340, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: 18 } },
-                    h(Icon, { name: 'cast', size: 26 }),
-                    h('div', { style: { fontWeight: 600, fontSize: 13.5 } }, '把平板手写解答投到这里，AI 自动读图判题'),
-                    h('div', { style: { fontSize: 12, color: 'var(--omf-muted)' } }, '支持 macOS 与 Windows：点「USB 直连」数据线直通安卓、点「扫码投屏」同 Wi-Fi / USB 共享直连、点「捕获窗口」镜像笔记 App，或直接 ' + pasteShortcut + ' 粘贴截屏。'),
-                    !isLanRunning ? h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' } },
-                      h('button', { className: 'omf-btn omf-btn-cta', onClick: async () => { await onStartLan(); setShowQr(true); } }, h(Icon, { name: 'qr', size: 13 }), '开启扫码投屏'),
-                      h('button', { className: 'omf-btn', onClick: async () => { setUsbBusy(true); try { const r = await onUsbDirect(); if (r && !r.ok && r.error) setUsbHint(r.error); } finally { setUsbBusy(false); } } }, h(Icon, { name: 'usb', size: 13 }), 'USB 直连平板')
-                    ) : null
+                : h('div', { style: { color: 'var(--omf-dim)', fontSize: 12.5, textAlign: 'center', padding: 12 } },
+                    (h264Status && h264Status.message) || '正在建立低延迟硬件视频通道...'
                   )
-          ),
+            ) : null,
+            isH264StreamMode && h264Status && h264Status.state === 'asleep'
+              ? h('div', { style: { position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', padding: '5px 11px', borderRadius: 99, background: 'rgba(20, 20, 24, 0.86)', border: '1px solid rgba(255,255,255,0.14)', color: '#f4f4f6', fontSize: 11.5, whiteSpace: 'nowrap' } },
+                  h264Status.message || '平板息屏中 · 点亮屏幕自动恢复实时流'
+                )
+              : null
+          ) : null,
 
-          // Footer meta bar + multi-page preview switcher when > 1 page synced!
-          frameMeta && !streamActive ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--omf-dim)', padding: '0 2px' } },
+          // Footer meta bar: original aspect ratio + Fit Mode toggle + multi-page preview switcher
+          (frameMeta || (isH264StreamMode && h264HasFrame)) ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--omf-dim)', padding: '0 2px' } },
             h('span', null,
-              '来源：' + ({ 'tablet-canvas': '平板手写纸', 'tablet-upload': '平板截屏/拍照', 'window-capture': '投屏窗口截帧', 'local-upload': '本地图片' }[frameMeta.source] || frameMeta.source) +
-              (totalPages > 1 ? (' · 共 ' + totalPages + ' 页（判题全发）') : (' · ' + frameMeta.sizeKb + ' KB'))
+              (isH264StreamMode && h264HasFrame && viewPage === 0
+                ? ('H.264 ' + h264Stats.mode + '实时流' + (h264Stats.fps > 0 ? (' · ' + h264Stats.fps + ' fps') : ''))
+                : ({
+                    'window-capture': '窗口实时捕获',
+                    'adb-direct': '设备原画直采',
+                    'tablet-canvas': '平板手写纸',
+                    'tablet-upload': '平板截屏/拍照',
+                    'local-upload': '本地图片',
+                  }[(frameMeta && frameMeta.source) || 'adb-direct'] || (frameMeta && frameMeta.source) || '')) +
+              (naturalDim ? (' · ' + naturalDim.w + '×' + naturalDim.h + (naturalDim.h > naturalDim.w ? ' 竖屏' : ' 横屏')) : '') +
+              (totalPages > 1 ? (' · 共 ' + totalPages + ' 页') : '')
             ),
             h('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
+              isH264StreamMode && nativeCap && nativeCap.activeTarget ? h('div', { className: 'omf-cast-tabs', style: { padding: 1 } },
+                [['native', '原画'], ['hd', '高清'], ['smooth', '流畅']].map(([qk, ql]) =>
+                  h('button', {
+                    key: qk,
+                    className: 'omf-cast-tab' + (((nativeCap.h264Quality || h264Quality) === qk) ? ' active' : ''),
+                    style: { height: 20, padding: '0 6px', fontSize: 10.5 },
+                    disabled: capBusy,
+                    title: qk === 'native' ? '平板满分辨率原画（12–16 Mbps，文字笔迹最锐利）' : (qk === 'hd' ? '2K 高清（8–10 Mbps）' : '极速流畅（4–5 Mbps，弱网推荐）'),
+                    onClick: () => startNativeCapture(nativeCap.activeTarget, qk),
+                  }, ql)
+                )
+              ) : null,
+              h('button', {
+                className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                style: { height: 22, padding: '0 6px', fontSize: 11 },
+                onClick: () => setFitMode(m => m === 'contain' ? 'width' : 'contain'),
+                title: fitMode === 'contain' ? '切换为按宽度撑满并允许上下滚动（适合竖屏长推导）' : '切换为完整适应窗口（保持原比例不裁切）',
+              }, fitMode === 'contain' ? '完整适应' : '适宽滚动'),
+              isH264StreamMode && h264HasFrame && viewPage > 0 ? h('button', {
+                className: 'omf-btn omf-btn-sm omf-btn-brand',
+                style: { height: 22, padding: '0 7px', fontSize: 11 },
+                onClick: () => setViewPage(0),
+              }, '实时') : null,
               totalPages > 1 ? Array.from({ length: totalPages }, (_, pi) => {
                 const pNum = pi + 1;
-                const active = viewPage === pNum || (viewPage === 0 && pNum === totalPages);
+                const active = viewPage === pNum || (viewPage === 0 && !isH264StreamMode && pNum === totalPages);
                 return h('button', {
                   key: pNum,
                   className: 'omf-btn omf-btn-sm ' + (active ? 'omf-btn-brand' : ''),
@@ -3326,13 +4359,21 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         }, 240);
       }, []);
 
-      // DSA-only C++ sandbox toggle & Big-question Tablet Cast split toggle
-      const [sandboxOpen, setSandboxOpen] = useState(false);
+      // Universal Non-Code Tablet Cast split toggle (with draggable proportion!) & Matrix Lab split proportion
       const [mxLeftPct, setMxLeftPct] = useState(46);
       const mxShellRef = useRef(null);
-      const [sandboxCode, setSandboxCode] = useState(SANDBOX_TEMPLATE);
-      const [sandboxRunning, setSandboxRunning] = useState(false);
-      const [sandboxRes, setSandboxRes] = useState(null);
+      const [castLeftPct, setCastLeftPct] = useState(() => {
+        try {
+          const v = Number(localStorage.getItem('dsh_omf_cast_left_pct_v1'));
+          return Number.isFinite(v) && v >= 24 && v <= 74 ? v : 48;
+        } catch { return 48; }
+      });
+      const castSplitRef = useRef(null);
+      const updateCastLeftPct = useCallback((pct) => {
+        const clamped = Math.round(Math.max(24, Math.min(74, Number(pct) || 48)));
+        setCastLeftPct(clamped);
+        try { localStorage.setItem('dsh_omf_cast_left_pct_v1', String(clamped)); } catch {}
+      }, []);
       const [castSplitOpen, setCastSplitOpen] = useState(false);
       const [castStatus, setCastStatus] = useState(null);
       const [castGrading, setCastGrading] = useState(false);
@@ -3618,19 +4659,13 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const activeA = activeQ ? getA(activeQ.id, activeInitCode) : null;
       const activeRevealed = activeQ ? (!isExamMode ? activeA.checked : submitted) : false;
 
-      // Dynamic C++17 scoping based on each course's course.json supportsCpp setting!
-      const activeQuestionIsDsa = isDsaQuestion(activeQ, courseSlug, quizData && quizData.courseSlug, wsState && wsState.courses);
+      // Keep tablet cast open across ALL non-code questions (single / multi / fill / step); only close on code lab problems!
       useEffect(() => {
-        if (!activeQuestionIsDsa && sandboxOpen) setSandboxOpen(false);
-      }, [activeQuestionIsDsa, sandboxOpen]);
-
-      // Close tablet cast split when moving away from a step big question
-      useEffect(() => {
-        if (!activeQ || activeQ.type !== 'step') setCastSplitOpen(false);
+        if (!activeQ || activeQ.type === 'code') setCastSplitOpen(false);
       }, [activeQ && activeQ.id, activeQ && activeQ.type]);
 
-      const activeIsCppSplit = !!(activeQ && (activeQ.type === 'code' || (sandboxOpen && activeQuestionIsDsa)));
-      const activeIsCastSplit = !!(activeQ && activeQ.type === 'step' && castSplitOpen);
+      const activeIsCppSplit = !!(activeQ && activeQ.type === 'code');
+      const activeIsCastSplit = !!(activeQ && activeQ.type !== 'code' && castSplitOpen);
       const activeHasSplit = activeIsCppSplit || activeIsCastSplit;
       const isRailPinned = prefs.sidebarMode === 'pinned' && !activeHasSplit;
 
@@ -3693,7 +4728,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         if (!activeQ) return (currentCourse ? currentCourse.short : courseSlug) + ' · ' + tab;
         const extra = activeQ.type === 'code'
           ? (activeA && activeA.judgeRes ? '（含代码与判题）' : '（含代码）')
-          : (activeQ.type === 'step' && castStatus && castStatus.frame ? '（含平板手写图）' : '');
+          : (activeQ.type !== 'code' && castStatus && castStatus.frame ? '（含平板投屏图）' : '');
         return activeQ.id + ' ' + (activeQ.topic || '') + extra;
       }, [activeQ, activeA, castStatus, currentCourse, courseSlug, tab]);
 
@@ -3776,14 +4811,6 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         } catch {}
       }, []);
 
-      const launchScrcpy = useCallback(async () => {
-        try {
-          const r = await fetch(API_BASE + '/cast/scrcpy', { method: 'POST' });
-          const res = await r.json();
-          showToast(res.ok ? res.message : (res.error || '启动 scrcpy 失败'));
-        } catch (err) { showToast('启动 scrcpy 失败：' + err.message); }
-      }, [showToast]);
-
       const clearCastFrame = useCallback(async () => {
         await fetch(API_BASE + '/cast/frame', { method: 'DELETE' }).catch(() => {});
         await fetchCastStatus();
@@ -3833,7 +4860,9 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           }
           if (!imageParts.length) { showToast('未能提取平板图片'); return; }
           const pageHint = imageParts.length > 1 ? ('（共 ' + imageParts.length + ' 页，已按顺序全部附上）') : '';
-          const visiblePrompt = '请逐行批改我平板上手写的这道大题（' + activeQ.id + ' ' + (activeQ.topic || '') + '）' + pageHint + '，对照评分细则给出每步得分、错因与订正提示。';
+          const visiblePrompt = activeQ.type === 'step'
+            ? ('请逐行批改我平板上手写的这道大题（' + activeQ.id + ' ' + (activeQ.topic || '') + '）' + pageHint + '，对照评分细则给出每步得分、错因与订正提示。')
+            : ('请查看我平板上手写的演算草稿（' + activeQ.id + ' ' + (activeQ.topic || '') + '）' + pageHint + '，帮我核对推导过程、指出计算或思路问题，并对照题干给出最简订正提示。');
           await sendToInPageAi(visiblePrompt, {
             forceContext: true,
             extraContext: savedPaths.length ? ('[平板手写图全部页面本地备份]\n' + savedPaths.join('\n')) : '',
@@ -3871,7 +4900,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           es.addEventListener('frame', (e) => {
             try {
               const payload = JSON.parse(e.data);
-              setCastStatus(prev => prev ? { ...prev, frame: payload.frame, gradeRequestedAt: payload.gradeRequestedAt } : prev);
+              setCastStatus(prev => ({ ...(prev || {}), frame: payload.frame, gradeRequestedAt: payload.gradeRequestedAt }));
               handleGradeIfPending(payload && payload.gradeRequestedAt);
             } catch {}
           });
@@ -4088,8 +5117,8 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const drawerQuickChips = useMemo(() => {
         if (!activeQ) return [];
         const chips = [];
-        if (activeQ.type === 'step' && castStatus && castStatus.frame) {
-          chips.push({ label: '判手写图', fullLabel: '逐行批改我的平板手写推导', accent: true, onClick: () => gradeTabletWithAi(null) });
+        if (activeQ.type !== 'code' && castStatus && castStatus.frame) {
+          chips.push({ label: '判手写图', fullLabel: activeQ.type === 'step' ? '逐行批改我的平板手写推导' : '核对我的平板演算草稿', accent: true, onClick: () => gradeTabletWithAi(null) });
         }
         if (activeQ.type === 'code') {
           chips.push({ label: '审代码', fullLabel: '审查我的 C++17 代码与复杂度', accent: true, onClick: () => sendToInPageAi('请审查我当前的 C++17 代码，指出 bug、边界遗漏或时间/空间复杂度问题，并给出最简修复。') });
@@ -4341,10 +5370,10 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
                   h('span', { className: 'omf-chip' }, (activeQ.points || 0) + '分')
                 ),
                 h('div', { style: { display: 'flex', alignItems: 'center', gap: 5 } },
-                  activeQ.type === 'step' ? h('button', {
+                  activeQ.type !== 'code' ? h('button', {
                     className: 'omf-btn omf-btn-sm ' + (castSplitOpen ? 'omf-btn-brand' : ''),
                     onClick: () => setCastSplitOpen(o => !o),
-                    title: '局域网连接平板手写/投屏，点击判题由 AI 自动读图批改',
+                    title: '打开/收起平板投屏（支持 USB 直连、局域网无线直采、投影窗口捕获与扫码手写纸）',
                   }, h(Icon, { name: 'tablet', size: 13 }), castSplitOpen ? '收起投屏' : '平板投屏') : null,
                   h('button', {
                     className: 'omf-btn omf-btn-sm omf-btn-ghost',
@@ -4420,17 +5449,16 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
               ) : null
             ) : null,
 
-            // Step big question (with LAN Tablet Cast CTA!)
+            // Step big question
             activeQ.type === 'step' ? h('div', { style: { marginTop: 14 } },
               h('textarea', {
                 className: 'omf-textarea',
-                placeholder: '可在纸/平板上手写推导（点右上角「平板投屏」直接投屏并让 AI 读图判题），或在此简要记录草稿结论...',
+                placeholder: '可在纸/平板上手写推导（点上方「平板投屏」即可接入并让 AI 读图判题），或在此简要记录草稿结论...',
                 value: activeA.value || '',
                 onChange: (e) => updateA(activeQ.id, { value: e.target.value }),
               }),
               !activeRevealed && !isExamMode ? h('div', { style: { marginTop: 9, display: 'flex', gap: 8, flexWrap: 'wrap' } },
-                h('button', { className: 'omf-btn omf-btn-cta', onClick: () => updateA(activeQ.id, (cur) => evaluate(activeQ, { ...cur, checked: true, showEmergency: true })) }, '核对步骤分'),
-                !castSplitOpen ? h('button', { className: 'omf-btn', onClick: () => setCastSplitOpen(true) }, h(Icon, { name: 'tablet', size: 13 }), '平板投屏 · AI 读图判题') : null
+                h('button', { className: 'omf-btn omf-btn-cta', onClick: () => updateA(activeQ.id, (cur) => evaluate(activeQ, { ...cur, checked: true, showEmergency: true })) }, '核对步骤分')
               ) : null,
               activeRevealed ? h('div', { className: 'omf-rubric' },
                 h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 } },
@@ -4609,34 +5637,48 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
         return h('div', { className: 'omf-drill-shell' },
           renderBrowserTabRail(),
-          activeIsCppSplit
-            ? h('div', { className: 'omf-ide-split' },
-                h('div', { className: 'omf-ide-left' }, problemBody),
-                h(MatrixCodeWorkbench, {
-                  files: [{ name: 'main.cpp', content: sandboxCode, readonly: false }],
-                  editableCode: sandboxCode, onChange: setSandboxCode,
-                  onReset: () => { setSandboxCode(SANDBOX_TEMPLATE); setSandboxRes(null); },
-                  running: sandboxRunning, setRunning: setSandboxRunning,
-                  judgeRes: sandboxRes, setJudgeRes: setSandboxRes,
-                })
-              )
-            : activeIsCastSplit
-              ? h('div', { className: 'omf-ide-split' },
-                  h('div', { className: 'omf-ide-left' }, problemBody),
-                  h(TabletCastWorkbench, {
-                    castStatus,
-                    platform: wsState && wsState.platform,
-                    onStartLan: startLanCast,
-                    onStopLan: stopLanCast,
-                    onUsbDirect: setupUsbDirect,
-                    onSelectIp: selectCastIp,
-                    onLaunchScrcpy: launchScrcpy,
-                    onClearFrame: clearCastFrame,
-                    onPushLocalDataUrl: pushLocalCastDataUrl,
-                    onGradeWithAi: gradeTabletWithAi,
-                    onClose: () => setCastSplitOpen(false),
-                    showToast, grading: castGrading,
-                  })
+          activeIsCastSplit
+            ? h('div', { ref: castSplitRef, className: 'omf-cast-split' },
+                  h('div', { className: 'omf-ide-left', style: { width: castLeftPct + '%', flexShrink: 0, borderRight: 'none' } }, problemBody),
+                  h('div', {
+                    className: 'omf-mx-vsplit',
+                    title: '左右拖拽自由调整题目区与投屏窗口占比',
+                    onMouseDown: (e) => {
+                      e.preventDefault();
+                      const shell = castSplitRef.current;
+                      if (!shell) return;
+                      const rect = shell.getBoundingClientRect();
+                      const onMove = (me) => {
+                        const pct = ((me.clientX - rect.left) / rect.width) * 100;
+                        updateCastLeftPct(pct);
+                      };
+                      const onUp = () => {
+                        window.removeEventListener('mousemove', onMove);
+                        window.removeEventListener('mouseup', onUp);
+                      };
+                      window.addEventListener('mousemove', onMove);
+                      window.addEventListener('mouseup', onUp);
+                    },
+                  }),
+                  h('div', { style: { flex: 1, minWidth: 260, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' } },
+                    h(TabletCastWorkbench, {
+                      castStatus,
+                      questionId: activeQ.id,
+                      questionType: activeQ.type,
+                      platform: wsState && wsState.platform,
+                      castLeftPct,
+                      onSetCastLeftPct: updateCastLeftPct,
+                      onStartLan: startLanCast,
+                      onStopLan: stopLanCast,
+                      onUsbDirect: setupUsbDirect,
+                      onSelectIp: selectCastIp,
+                      onClearFrame: clearCastFrame,
+                      onPushLocalDataUrl: pushLocalCastDataUrl,
+                      onGradeWithAi: gradeTabletWithAi,
+                      onClose: () => setCastSplitOpen(false),
+                      showToast, grading: castGrading,
+                    })
+                  )
                 )
               : h('div', { className: 'omf-stage-scroll' }, h('div', { className: 'omf-stage-inner' }, problemBody))
         );
@@ -4907,13 +5949,13 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           ),
 
           h('div', { className: 'omf-top-right' },
-            // C++17 sandbox toggle STRICTLY exclusive to DSA!
-            tab === 'drill' && activeQ && activeQ.type !== 'code' && activeQuestionIsDsa
+            // Universal Tablet Cast quick button for ALL non-code questions (single / multi / fill / step)!
+            tab === 'drill' && activeQ && activeQ.type !== 'code'
               ? h('button', {
-                  className: 'omf-btn omf-btn-sm ' + (sandboxOpen ? 'omf-btn-brand' : 'omf-btn-ghost'),
-                  onClick: () => setSandboxOpen(s => !s),
-                  title: '数构专属：开关右侧 C++17 代码演草沙盒',
-                }, h(Icon, { name: 'code', size: 13 }), 'C++')
+                  className: 'omf-btn omf-btn-sm ' + (castSplitOpen ? 'omf-btn-brand' : 'omf-btn-ghost'),
+                  onClick: () => setCastSplitOpen(o => !o),
+                  title: '打开/收起平板投屏（支持选择/填空/大题演算草稿投屏与 AI 读图判题）',
+                }, h(Icon, { name: 'tablet', size: 13 }), '投屏')
               : null,
             h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => refreshState(selectedQuizFile), title: '刷新题库与文件' }, h(Icon, { name: 'refresh', size: 13 })),
             bridge.toggleSidebar ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: bridge.toggleSidebar, title: '折叠左侧栏进入全屏专注' }, h(Icon, { name: 'focus', size: 13 })) : null,

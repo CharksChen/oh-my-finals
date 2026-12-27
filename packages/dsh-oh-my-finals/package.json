@@ -1,7 +1,7 @@
 {
   "name": "dsh-oh-my-finals",
-  "version": "1.0.0",
-  "description": "DeepSeek Harness custom-tuned v1.0 plugin that transforms DSH into the oh-my-finals study workbench (hover-expand Linear/Arc sidebar, native DSH shortcuts/settings/tools/slash command, Matrix C++17 lab exam IDE, LAN/USB multi-page tablet handwriting cast & AI grading, auto-saving deduplicated mistakes, custom courses, offline KaTeX, and 6 STEM/CS SVG diagram engines).",
+  "version": "2.0.0",
+  "description": "DeepSeek Harness custom-tuned v2.0 plugin that transforms DSH into the oh-my-finals study workbench (native-resolution hardware H.264 WebCodecs tablet mirroring over USB & LAN without scrcpy, universal non-code cast with resizable split bar & quality presets, smart window filtering, hover-expand Linear/Arc sidebar, native DSH shortcuts/settings/tools/slash command, Matrix C++17 lab exam IDE, auto-saving deduplicated mistakes, custom courses, offline KaTeX, and 6 STEM/CS SVG diagram engines).",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -36,7 +36,9 @@
     "lib/client.js",
     "lib/qr.js",
     "lib/cast-server.js",
+    "lib/window-capture.js",
     "lib/cpp-shim/**/*",
+    "bin/**/*",
     "cordis.patch.yml",
     "README.md"
   ],

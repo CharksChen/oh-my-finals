@@ -18,12 +18,14 @@ import { tmpdir } from 'node:os'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CastManager, findExecutable } from './cast-server.js'
+import { NativeCaptureManager } from './window-capture.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_WORKSPACE = resolve(__dirname, '../../..')
 const CPP_SHIM_DIR = join(__dirname, 'cpp-shim')
 const IS_WIN = process.platform === 'win32'
 const castManager = new CastManager()
+const nativeCapture = new NativeCaptureManager()
 const workspaceSseClients = new Set()
 
 function broadcastWorkspaceEvent(kind, payload = {}) {
@@ -330,7 +332,6 @@ function loadWorkspaceState(rootDir) {
     cppCompiler,
     pythonBin: findPythonBinary(),
     adbAvailable: Boolean(castSt && castSt.adbAvailable),
-    scrcpyAvailable: Boolean(castSt && castSt.scrcpyAvailable),
     katexOfflineReady: existsSync(join(rootDir, '.agents', 'skills', 'oh-my-finals', 'vendor', 'katex', 'katex.min.js')),
   }
 }
@@ -901,6 +902,7 @@ export function apply(ctx) {
   castManager.rootDir = rootDir
 
   ctx.on('dispose', () => {
+    nativeCapture.dispose()
     castManager.dispose()
     for (const res of Array.from(workspaceSseClients)) {
       try { res.end() } catch {}
@@ -1142,6 +1144,69 @@ export function apply(ctx) {
           return sendJson(res, 200, result)
         }
 
+        // ===== Native Window / Screen / ADB Capture Endpoints (Priority #1!) =====
+        if (req.method === 'GET' && sub === 'capture/sources') {
+          const rawPinned = url.searchParams.get('pinnedApps') || ''
+          const customPinnedOwners = rawPinned ? rawPinned.split(',').map(s => s.trim()).filter(Boolean) : []
+          const out = await nativeCapture.listSources({ customPinnedOwners })
+          return sendJson(res, 200, out)
+        }
+
+        if (req.method === 'POST' && sub === 'capture/adb-wireless') {
+          const body = await readJsonBody(req).catch(() => ({}))
+          const out = await nativeCapture.setupWirelessAdb(body)
+          return sendJson(res, 200, out)
+        }
+
+        if (req.method === 'GET' && sub === 'capture/status') {
+          return sendJson(res, 200, { ok: true, status: nativeCapture.getStatus() })
+        }
+
+        if (req.method === 'GET' && sub === 'capture/adb-video') {
+          nativeCapture.attachVideoStream(res)
+          return
+        }
+
+        if (req.method === 'POST' && sub === 'capture/start') {
+          castManager.rootDir = wsRoot
+          const body = await readJsonBody(req).catch(() => ({}))
+          const out = await nativeCapture.startStream(body.target || body, castManager, {
+            questionId: body.questionId || null,
+            preferImageOnly: Boolean(body.preferImageOnly),
+            quality: typeof body.quality === 'string' ? body.quality : undefined,
+          })
+          return sendJson(res, 200, out)
+        }
+
+        if (req.method === 'POST' && sub === 'capture/stop') {
+          const body = await readJsonBody(req).catch(() => ({}))
+          const st = nativeCapture.stopStream(Boolean(body.clearPages))
+          return sendJson(res, 200, { ok: true, status: st })
+        }
+
+        if (req.method === 'POST' && sub === 'capture/snapshot') {
+          castManager.rootDir = wsRoot
+          const body = await readJsonBody(req).catch(() => ({}))
+          const out = await nativeCapture.saveSnapshotPage(castManager, body.questionId || null)
+          return sendJson(res, 200, out)
+        }
+
+        if (req.method === 'DELETE' && sub === 'capture/snapshots') {
+          const st = nativeCapture.clearSavedPages()
+          return sendJson(res, 200, { ok: true, status: st })
+        }
+
+        if (req.method === 'POST' && sub === 'capture/grade-snap') {
+          castManager.rootDir = wsRoot
+          const body = await readJsonBody(req).catch(() => ({}))
+          const out = await nativeCapture.captureForAiGrade(castManager, body.questionId || null)
+          return sendJson(res, 200, out)
+        }
+
+        if (req.method === 'POST' && sub === 'capture/open-permission') {
+          return sendJson(res, 200, nativeCapture.openPermissionSettings())
+        }
+
         // ===== LAN Tablet Cast & Capture Endpoints =====
         if (req.method === 'GET' && sub === 'cast/stream') {
           castManager.rootDir = wsRoot
@@ -1151,7 +1216,7 @@ export function apply(ctx) {
 
         if (req.method === 'GET' && sub === 'cast/status') {
           castManager.rootDir = wsRoot
-          return sendJson(res, 200, castManager.getStatus())
+          return sendJson(res, 200, { ...castManager.getStatus(), nativeCapture: nativeCapture.getStatus() })
         }
 
         if (req.method === 'POST' && sub === 'cast/start') {
@@ -1173,11 +1238,6 @@ export function apply(ctx) {
         if (req.method === 'POST' && sub === 'cast/usb-direct') {
           const body = await readJsonBody(req).catch(() => ({}))
           const out = await castManager.setupUsbDirect(wsRoot, body.autoOpen !== false)
-          return sendJson(res, 200, out)
-        }
-
-        if (req.method === 'POST' && sub === 'cast/scrcpy') {
-          const out = await castManager.launchScrcpy()
           return sendJson(res, 200, out)
         }
 
@@ -1210,9 +1270,10 @@ export function apply(ctx) {
               pages: latest.pages || [],
             })
           }
+          const hasVersion = Boolean(url.searchParams.get('v'))
           res.writeHead(200, {
             'Content-Type': latest.mediaType,
-            'Cache-Control': 'no-store',
+            'Cache-Control': hasVersion ? 'private, max-age=30' : 'no-store',
           })
           res.end(latest.buffer)
           return
@@ -1236,6 +1297,7 @@ export function apply(ctx) {
         }
 
         if (req.method === 'DELETE' && sub === 'cast/frame') {
+          nativeCapture.clearSavedPages()
           castManager.clearFrame()
           return sendJson(res, 200, { ok: true })
         }

@@ -17,14 +17,19 @@
  *   120Hz getCoalescedEvents + pressure sensitivity, highlighter, undo/redo, multi-page scratchpad
  */
 
-import { execFile, spawn } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir, networkInterfaces } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { gunzipSync } from 'node:zlib'
 import { makeQrSvg } from './qr.js'
 
+const __castDir = dirname(fileURLToPath(import.meta.url))
+const BUNDLED_BIN_DIR = join(__castDir, '..', 'bin', `${process.platform}-${process.arch}`)
+const BUNDLED_BIN_ROOT = join(__castDir, '..', 'bin')
 const MAX_FRAME_BYTES = 12 * 1024 * 1024
 const IS_WIN = process.platform === 'win32'
 
@@ -86,15 +91,46 @@ export function findExecutable(baseName, extraPaths = []) {
   return null
 }
 
-function findAdbBinary() {
+function ensureBundledBinaryUnpacked(binPath) {
+  if (existsSync(binPath)) return binPath
+  const gzPath = `${binPath}.gz`
+  if (!existsSync(gzPath)) return null
+  try {
+    const raw = gunzipSync(readFileSync(gzPath))
+    const tmpPath = `${binPath}.tmp-${process.pid}`
+    writeFileSync(tmpPath, raw)
+    if (!IS_WIN) {
+      try { chmodSync(tmpPath, 0o755) } catch {}
+    }
+    renameSync(tmpPath, binPath)
+    if (!IS_WIN) {
+      try { chmodSync(binPath, 0o755) } catch {}
+    }
+    return binPath
+  } catch {
+    return null
+  }
+}
+
+export function findAdbBinary() {
   const home = homedir()
+  const exe = IS_WIN ? 'adb.exe' : 'adb'
+  const bundled = [join(BUNDLED_BIN_DIR, exe), join(BUNDLED_BIN_ROOT, exe)]
+  for (const bp of bundled) {
+    ensureBundledBinaryUnpacked(bp)
+  }
   const extras = IS_WIN
     ? [
+        ...bundled,
         join(process.env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'Android', 'Sdk', 'platform-tools', 'adb.exe'),
+        join(home, '.local', 'bin', 'adb.exe'),
+        join(home, 'scoop', 'shims', 'adb.exe'),
         'C:\\platform-tools\\adb.exe',
-        'C:\\Program Files\\scrcpy\\adb.exe',
       ]
     : [
+        ...bundled,
+        join(home, '.local', 'bin', 'adb'),
+        join(home, 'bin', 'adb'),
         '/opt/homebrew/bin/adb',
         '/usr/local/bin/adb',
         join(home, 'Library', 'Android', 'sdk', 'platform-tools', 'adb'),
@@ -103,15 +139,13 @@ function findAdbBinary() {
   return findExecutable('adb', extras)
 }
 
-function findScrcpyBinary() {
-  const home = homedir()
-  const extras = IS_WIN
-    ? [
-        'C:\\Program Files\\scrcpy\\scrcpy.exe',
-        join(process.env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'Microsoft', 'WinGet', 'Links', 'scrcpy.exe'),
-      ]
-    : ['/opt/homebrew/bin/scrcpy', '/usr/local/bin/scrcpy', '/usr/bin/scrcpy']
-  return findExecutable('scrcpy', extras)
+export function getBundledBinInfo() {
+  const adbPath = findAdbBinary()
+  return {
+    bundledDir: BUNDLED_BIN_DIR,
+    adbPath,
+    adbBundled: Boolean(adbPath && (adbPath.startsWith(BUNDLED_BIN_DIR) || adbPath.startsWith(BUNDLED_BIN_ROOT))),
+  }
 }
 
 function readRawBody(req, maxBytes = MAX_FRAME_BYTES) {
@@ -1009,8 +1043,9 @@ function finishPointer(e) {
   drawPointerId = null;
   if (hadAction) {
     saveLocal();
-    // Send crisp lossless PNG right when stroke finishes!
-    pushFinalFrame(false);
+    // Instant lightweight binary JPEG sync (~25KB, ~15ms); debounce heavy lossless PNG until writing pauses!
+    triggerLiveSync();
+    scheduleIdleLosslessBackup();
   }
 }
 inkCanvas.addEventListener('pointerup', finishPointer);
@@ -1031,17 +1066,48 @@ let liveInFlight = false;
 let livePending = false;
 let lastLivePushAt = 0;
 let liveTimer = null;
-const LIVE_INTERVAL_MS = 160; // ~6 FPS crisp real-time sync while writing!
+let idleBackupTimer = null;
+const LIVE_INTERVAL_MS = 85; // ~12 FPS ultra-responsive raw binary JPEG sync!
 
-function exportCompositeDataUrl(isLivePreview) {
+function cancelIdleBackup() {
+  if (idleBackupTimer) { clearTimeout(idleBackupTimer); idleBackupTimer = null; }
+}
+
+function scheduleIdleLosslessBackup() {
+  cancelIdleBackup();
+  idleBackupTimer = setTimeout(() => {
+    idleBackupTimer = null;
+    if (!drawPointerId) pushIdleCurrentPagePng();
+  }, 950);
+}
+
+function exportLiveBlob(cb) {
   const out = document.createElement('canvas');
-  const scale = isLivePreview ? Math.min(1, 1280 / Math.max(1, paperCanvas.width)) : 1;
+  const scale = Math.min(1, 1920 / Math.max(1, paperCanvas.width));
   out.width = Math.max(1, Math.round(paperCanvas.width * scale));
   out.height = Math.max(1, Math.round(paperCanvas.height * scale));
   const octx = out.getContext('2d');
   octx.drawImage(paperCanvas, 0, 0, out.width, out.height);
   octx.drawImage(inkCanvas, 0, 0, out.width, out.height);
-  return isLivePreview ? out.toDataURL('image/jpeg', 0.82) : out.toDataURL('image/png');
+  if (typeof out.toBlob === 'function') {
+    out.toBlob((blob) => {
+      if (blob && blob.type === 'image/webp' && blob.size > 0) return cb(blob, 'image/webp');
+      out.toBlob((jb) => cb(jb, 'image/jpeg'), 'image/jpeg', 0.92);
+    }, 'image/webp', 0.92);
+  } else {
+    cb(null, 'image/jpeg');
+  }
+}
+
+function exportCompositeDataUrl(isLivePreview) {
+  const out = document.createElement('canvas');
+  const scale = isLivePreview ? Math.min(1, 1920 / Math.max(1, paperCanvas.width)) : 1;
+  out.width = Math.max(1, Math.round(paperCanvas.width * scale));
+  out.height = Math.max(1, Math.round(paperCanvas.height * scale));
+  const octx = out.getContext('2d');
+  octx.drawImage(paperCanvas, 0, 0, out.width, out.height);
+  octx.drawImage(inkCanvas, 0, 0, out.width, out.height);
+  return isLivePreview ? out.toDataURL('image/jpeg', 0.92) : out.toDataURL('image/png');
 }
 
 // Render ANY page (Page 1, Page 2, ...) cleanly onto an offscreen dual-layer composite so AI receives ALL pages!
@@ -1105,6 +1171,7 @@ function exportAllPagesForSync() {
 }
 
 function triggerLiveSync() {
+  cancelIdleBackup();
   const now = performance.now();
   const wait = Math.max(0, LIVE_INTERVAL_MS - (now - lastLivePushAt));
   if (liveInFlight) { livePending = true; return; }
@@ -1122,12 +1189,21 @@ async function flushLiveFrame() {
   lastLivePushAt = performance.now();
   syncDot.classList.add('syncing');
   try {
-    const dataUrl = exportCompositeDataUrl(true);
-    await fetch(FRAME_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dataUrl, source: 'tablet-canvas', live: true }),
-    });
+    const res = await new Promise((resolveBlob) => exportLiveBlob((blob, mime) => resolveBlob({ blob, mime })));
+    if (res && res.blob && res.blob.size > 0) {
+      await fetch(FRAME_URL + '&live=1&src=tablet-canvas', {
+        method: 'POST',
+        headers: { 'Content-Type': res.mime || 'image/jpeg' },
+        body: res.blob,
+      });
+    } else {
+      const dataUrl = exportCompositeDataUrl(true);
+      await fetch(FRAME_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl, source: 'tablet-canvas', live: true }),
+      });
+    }
   } catch {}
   finally {
     liveInFlight = false;
@@ -1157,6 +1233,26 @@ async function sendFinalDataUrl(dataUrl, source, requestGrade, pagesPayload) {
   } finally {
     syncDot.classList.remove('syncing');
   }
+}
+
+async function pushIdleCurrentPagePng() {
+  if (liveInFlight) return;
+  try {
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, paperCanvas.width);
+    out.height = Math.max(1, paperCanvas.height);
+    const octx = out.getContext('2d');
+    octx.drawImage(paperCanvas, 0, 0);
+    octx.drawImage(inkCanvas, 0, 0);
+    const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
+    if (blob && blob.size > 0) {
+      await fetch(FRAME_URL + '&live=0&src=tablet-canvas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png' },
+        body: blob,
+      });
+    }
+  } catch {}
 }
 
 function pushFinalFrame(requestGrade) {
@@ -1578,7 +1674,6 @@ export class CastManager {
       apiUrl,
       qrSvg,
       adbAvailable: Boolean(findAdbBinary()),
-      scrcpyAvailable: Boolean(findScrcpyBinary()),
       usbConnectedDevice: this.usbConnectedDevice,
       context: this.context,
       frame: this.latestMeta,
@@ -1622,8 +1717,8 @@ export class CastManager {
           const raw = await readRawBody(req, 36 * 1024 * 1024)
           let parsed = null
           let parsedPages = null
-          let source = 'tablet-http'
-          let live = false
+          let source = u.searchParams.get('src') || 'tablet-http'
+          let live = u.searchParams.get('live') === '1'
           let requestGrade = u.searchParams.get('grade') === '1'
           if (ct.includes('application/json')) {
             const json = JSON.parse(raw.toString('utf8'))
@@ -1698,8 +1793,8 @@ export class CastManager {
         ok: false,
         needInstall: 'adb',
         error: IS_WIN
-          ? '本机未检测到 adb。Windows 可运行 `winget install Google.PlatformTools` 或 `winget install Genymobile.scrcpy`（含 adb），或开启安卓「USB 网络共享」走下方局域网地址直连。'
-          : '本机未检测到 adb。macOS 可运行 `brew install scrcpy`（自动带 adb），或开启安卓「USB 网络共享」走下方局域网地址直连。',
+          ? '本机未检测到 adb。可将 adb.exe 放入插件 bin/win32-x64/ 目录，或运行 `winget install Google.PlatformTools`，也可使用「局域网」扫码手写纸。'
+          : '本机未检测到 adb。可将 adb 放入插件 bin/darwin-arm64/ 目录，或运行 `brew install android-platform-tools`，也可使用「局域网」扫码手写纸。',
         status: this.getStatus(),
       }
     }
@@ -1739,30 +1834,6 @@ export class CastManager {
     const st = this.getStatus()
     this.broadcast('status', st)
     return { ok: true, serial, usbUrl, opened, status: st }
-  }
-
-  async launchScrcpy() {
-    const scrcpy = findScrcpyBinary()
-    if (!scrcpy) {
-      return {
-        ok: false,
-        needInstall: 'scrcpy',
-        error: IS_WIN
-          ? '本机未安装 scrcpy。Windows 终端运行：`winget install Genymobile.scrcpy` 即可安装。'
-          : '本机未安装 scrcpy。macOS 终端运行：`brew install scrcpy` 即可安装。',
-      }
-    }
-    try {
-      const child = spawn(scrcpy, ['--max-size=1600', '--no-audio', '--window-title=刷题平板投屏'], {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      })
-      child.unref()
-      return { ok: true, message: '已启动 scrcpy 投屏窗口，弹出后点「捕获窗口」即可嵌进刷题页！' }
-    } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : String(err) }
-    }
   }
 
   stop() {
