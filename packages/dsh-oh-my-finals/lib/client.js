@@ -10,16 +10,17 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PANEL_ID = 'oh-my-finals';
-    const STYLE_TAG_ID = 'dsh-oh-my-finals-styles-v10';
+    const STYLE_TAG_ID = 'dsh-oh-my-finals-styles-v14';
     const KATEX_CSS_ID = 'dsh-oh-my-finals-katex-css';
     const KATEX_JS_ID = 'dsh-oh-my-finals-katex-js';
     const API_BASE = '/api/oh-my-finals';
     const USER_PROMPT_MARKER = '<!--OMF_USER-->';
     const PREFS_STORAGE_KEY = 'dsh_omf_prefs_v1';
+    const SESSION_STORAGE_KEY = 'dsh_omf_sessions_v1';
 
-    // Shared reactive preferences store (synced across 刷题 panel + DSH Native Settings tab!)
+    // Shared reactive preferences store (synced across 刷题 panel, Main Chat actions & DSH Native Settings tab!)
     const omfPrefs = (() => {
-      const defaults = { sidebarMode: 'hover', instantGradeDefault: true };
+      const defaults = { sidebarMode: 'hover', instantGradeDefault: true, autoOpenOnLaunch: true, activeCourseSlug: 'coa' };
       let state = { ...defaults };
       try {
         const raw = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) || 'null');
@@ -156,6 +157,16 @@ int main() {
           return h('svg', p, h('circle', { cx: 12, cy: 12, r: 10 }), h('path', { d: 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3' }), h('line', { x1: 12, y1: 17, x2: 12.01, y2: 17 }));
         case 'wifi':
           return h('svg', p, h('path', { d: 'M5 12.55a11 11 0 0 1 14.08 0' }), h('path', { d: 'M1.42 9a16 16 0 0 1 21.16 0' }), h('path', { d: 'M8.53 16.11a6 6 0 0 1 6.95 0' }), h('line', { x1: 12, y1: 20, x2: 12.01, y2: 20 }));
+        case 'rotate':
+          return h('svg', p, h('path', { d: 'M21 12a9 9 0 1 1-3-6.7L21 8' }), h('polyline', { points: '21 3 21 8 16 8' }));
+        case 'pause':
+          return h('svg', p, h('rect', { x: 6, y: 4, width: 4, height: 16, rx: 1 }), h('rect', { x: 14, y: 4, width: 4, height: 16, rx: 1 }));
+        case 'minus':
+          return h('svg', p, h('line', { x1: 5, y1: 12, x2: 19, y2: 12 }));
+        case 'power':
+          return h('svg', p, h('path', { d: 'M18.36 6.64a9 9 0 1 1-12.73 0' }), h('line', { x1: 12, y1: 2, x2: 12, y2: 12 }));
+        case 'switch':
+          return h('svg', p, h('polyline', { points: '17 1 21 5 17 9' }), h('path', { d: 'M3 11V9a4 4 0 0 1 4-4h14' }), h('polyline', { points: '7 23 3 19 7 15' }), h('path', { d: 'M21 13v2a4 4 0 0 1-4 4H3' }));
         default:
           return null;
       }
@@ -221,9 +232,9 @@ body:not([data-ds-dark-theme]) .omf-root {
 .omf-topbar {
   height: 48px;
   min-height: 48px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 0 14px;
   padding-left: max(14px, var(--dsh-frame-leading-clearance, 14px));
@@ -243,6 +254,10 @@ body:not([data-ds-dark-theme]) .omf-root {
   gap: 5px;
   min-width: 0;
 }
+.omf-top-left { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+.omf-top-left::-webkit-scrollbar { display: none; }
+.omf-top-center { justify-content: center; }
+.omf-top-right { justify-content: flex-end; }
 .omf-seg {
   display: inline-flex;
   align-items: center;
@@ -253,6 +268,7 @@ body:not([data-ds-dark-theme]) .omf-root {
   gap: 2px;
 }
 .omf-seg-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1126,26 +1142,338 @@ body:not([data-ds-dark-theme]) .omf-mx-pg {
   font-size: 12.5px;
 }
 
-/* Tablet Cast Stage */
-.omf-cast-subbar {
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--omf-border);
-  background: var(--omf-bg);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+/* Tablet Cast Stage (v11: Calm Single-Header + Equal-Priority Hub + Floating Controls + Filmstrip + Lightbox) */
+.omf-cast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--omf-dim);
   flex-shrink: 0;
+}
+.omf-cast-dot.live {
+  background: var(--omf-green);
+  box-shadow: 0 0 8px rgba(78, 209, 126, 0.55);
+}
+.omf-cast-dot.paused {
+  background: var(--omf-amber);
 }
 .omf-cast-stage {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 12px;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  overflow: hidden;
   background: var(--omf-bg);
+}
+.omf-cast-hub-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.omf-free-cast-shell {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--omf-bg);
+}
+.omf-free-cast-shell .omf-cast-hub-scroll {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 26px 20px 24px;
+}
+.omf-free-cast-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--omf-surface);
+  border: 1px solid var(--omf-border);
+}
+.omf-tab-live-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--omf-green);
+  pointer-events: none;
+  box-shadow: 0 0 6px rgba(78, 209, 126, 0.55);
+}
+.omf-cast-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: rgba(21, 21, 23, 0.94);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+body:not([data-ds-dark-theme]) .omf-cast-sheet {
+  background: rgba(247, 248, 250, 0.95);
+}
+.omf-cast-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.omf-cast-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 13px 13px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--omf-border);
+  background: var(--omf-surface);
+  color: var(--omf-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, transform 0.12s;
+}
+.omf-cast-card:hover {
+  border-color: var(--omf-border-strong);
+  background: var(--omf-surface-2);
+  transform: translateY(-1px);
+}
+.omf-cast-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.omf-cast-card-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--omf-bg);
+  border: 1px solid var(--omf-border);
+  color: var(--omf-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.omf-cast-reconnect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--omf-border-strong);
+  background: var(--omf-surface);
+}
+.omf-cast-viewport {
+  flex: 1;
+  min-height: 180px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 10px 10px 54px;
+  background: var(--omf-bg);
+  user-select: none;
+}
+.omf-cast-viewport.fit-width {
+  overflow-y: auto;
+  overflow-x: hidden;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10px 10px 64px;
+}
+.omf-cast-viewport.can-pan { cursor: grab; }
+.omf-cast-viewport.panning { cursor: grabbing; }
+.omf-cast-viewport.drag-over::after {
+  content: '松手即可直接载入图片用于 AI 判题';
+  position: absolute;
+  inset: 10px;
+  z-index: 30;
+  border-radius: 12px;
+  border: 2px dashed var(--omf-brand);
+  background: rgba(21, 21, 23, 0.84);
+  color: #f4f4f6;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.omf-cast-media {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+  object-fit: contain;
+  display: block;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
+  transition: transform 0.08s ease-out;
+  transform-origin: center center;
+}
+.omf-cast-viewport.fit-width .omf-cast-media {
+  width: 100%;
+  height: auto;
+  max-height: none;
+}
+.omf-cast-floatbar {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 15;
+  max-width: calc(100% - 16px);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: 11px;
+  background: rgba(24, 24, 28, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  color: #f4f4f6;
+  overflow-x: auto;
+  scrollbar-width: none;
+  opacity: 0.92;
+  transition: opacity 0.15s;
+}
+.omf-cast-floatbar::-webkit-scrollbar { display: none; }
+.omf-cast-floatbar:hover { opacity: 1; }
+body:not([data-ds-dark-theme]) .omf-cast-floatbar {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  color: #18181b;
+}
+.omf-cf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.12s, color 0.12s;
+}
+.omf-cf-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+body:not([data-ds-dark-theme]) .omf-cf-btn:hover:not(:disabled) { background: rgba(0, 0, 0, 0.06); }
+.omf-cf-btn.active { background: var(--omf-brand-soft); color: var(--omf-brand); }
+.omf-cf-btn.danger:hover:not(:disabled) { background: var(--omf-red-soft); color: var(--omf-red); }
+.omf-cf-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.omf-cf-sep {
+  width: 1px;
+  height: 15px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+body:not([data-ds-dark-theme]) .omf-cf-sep { background: rgba(0, 0, 0, 0.12); }
+.omf-cast-strip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--omf-border);
+  background: var(--omf-surface);
+  overflow-x: auto;
+}
+.omf-strip-thumb {
+  position: relative;
+  width: 56px;
+  height: 44px;
+  border-radius: 7px;
+  border: 1.5px solid var(--omf-border);
+  background: var(--omf-bg);
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--omf-muted);
+  font-size: 11px;
+  font-weight: 600;
+  transition: border-color 0.12s, transform 0.12s;
+}
+.omf-strip-thumb:hover { border-color: var(--omf-border-strong); transform: translateY(-1px); }
+.omf-strip-thumb.active { border-color: var(--omf-brand); box-shadow: 0 0 0 2px var(--omf-brand-soft); color: var(--omf-brand); }
+.omf-strip-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.omf-strip-lbl {
+  position: absolute;
+  left: 3px;
+  bottom: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(18, 18, 22, 0.8);
+  color: #f4f4f6;
+  font-size: 9.5px;
+  font-family: var(--omf-mono);
+  line-height: 14px;
+}
+.omf-strip-del {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(18, 18, 22, 0.82);
+  color: #f4f4f6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background 0.12s;
+}
+.omf-strip-thumb:hover .omf-strip-del { opacity: 1; }
+.omf-strip-del:hover { background: var(--omf-red); }
+.omf-cast-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  background: rgba(10, 10, 14, 0.86);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  gap: 12px;
+}
+.omf-cast-lightbox-media {
+  max-width: 92vw;
+  max-height: 84vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.65);
 }
 .omf-cast-qr-card {
   display: flex;
@@ -1163,42 +1491,6 @@ body:not([data-ds-dark-theme]) .omf-mx-pg {
   border-radius: 8px;
   flex-shrink: 0;
   line-height: 0;
-}
-.omf-cast-frame-box {
-  flex: 1;
-  min-height: 220px;
-  border-radius: 10px;
-  border: 1px solid var(--omf-border);
-  background: var(--omf-surface);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  position: relative;
-  padding: 8px;
-}
-.omf-cast-frame-box.fit-width {
-  overflow-y: auto;
-  overflow-x: hidden;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 6px;
-}
-.omf-cast-media {
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 6px;
-  object-fit: contain;
-  display: block;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
-}
-.omf-cast-frame-box.fit-width .omf-cast-media {
-  width: 100%;
-  height: auto;
-  max-height: none;
 }
 .omf-cast-split {
   flex: 1;
@@ -1239,34 +1531,10 @@ body:not([data-ds-dark-theme]) .omf-mx-pg {
   color: var(--omf-text);
   font-weight: 600;
 }
-.omf-guide-card {
-  border-radius: 12px;
-  border: 1px solid var(--omf-border-strong);
-  background: var(--omf-surface);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.omf-guide-opt {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--omf-border);
-  background: var(--omf-bg);
-  color: var(--omf-text);
-  text-align: left;
-  cursor: pointer;
-  width: 100%;
-  transition: border-color 0.12s, background 0.12s;
-}
-.omf-guide-opt:hover { border-color: var(--omf-brand); background: var(--omf-brand-soft); }
 .omf-cap-section-lbl {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: var(--omf-dim);
+  color: var(--omf-muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1866,6 +2134,247 @@ body:not([data-ds-dark-theme]) .omf-drop-overlay {
   display: inline-block;
 }
 
+/* Native DSH Main Chat Integration Styles (Tool Cards, Selection Actions, Hero Pill, Doc Toolbar — 100% --dsw-* native tokens) */
+.omf-dsh-card {
+  margin: 6px 0;
+  padding: 12px 14px;
+  border-radius: var(--dsw-radius-lg, 12px);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.09));
+  background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.03));
+  color: var(--dsw-alias-label-primary, #f4f4f6);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+body:not([data-ds-dark-theme]) .omf-dsh-card {
+  background: var(--dsw-static-neutral-bluish-50, #f7f8fa);
+  border-color: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
+}
+.omf-dsh-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.omf-dsh-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 13.5px;
+  min-width: 0;
+}
+.omf-dsh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(86, 134, 254, 0.14);
+  color: var(--dsw-static-deepseek-450, #5686fe);
+  white-space: nowrap;
+}
+.omf-dsh-badge.ok { background: rgba(78, 209, 126, 0.14); color: var(--dsw-alias-state-success-primary, #4ed17e); }
+.omf-dsh-badge.warn { background: rgba(247, 173, 49, 0.14); color: var(--dsw-alias-state-warn-primary, #f7ad31); }
+.omf-dsh-badge.err { background: rgba(242, 90, 90, 0.14); color: var(--dsw-alias-state-error-primary, #f25a5a); }
+.omf-dsh-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #9ea3ad);
+}
+.omf-dsh-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: none;
+  background: var(--dsw-alias-brand-primary, #f4f4f6);
+  color: var(--dsw-alias-bg-base, #151517);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.12s, transform 0.12s;
+}
+.omf-dsh-cta:hover { opacity: 0.88; }
+.omf-dsh-cta.subtle {
+  background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.08));
+  color: var(--dsw-alias-label-primary, #f4f4f6);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.1));
+}
+body:not([data-ds-dark-theme]) .omf-dsh-cta.subtle {
+  background: #ffffff;
+  color: #18181b;
+  border-color: rgba(0, 0, 0, 0.12);
+}
+.omf-dsh-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px;
+}
+.omf-dsh-status-cell {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-base, rgba(0, 0, 0, 0.14));
+  border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.06));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  transition: border-color 0.12s;
+}
+.omf-dsh-status-cell:hover { border-color: var(--dsw-static-deepseek-450, #5686fe); }
+.omf-dsh-sel-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
+  margin-left: 2px;
+  border-left: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.12));
+}
+.omf-dsh-sel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #f4f4f6);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s;
+}
+.omf-dsh-sel-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.1)); }
+.omf-dsh-hero-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.omf-dsh-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.09));
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #9ea3ad);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.omf-dsh-hero-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06));
+  color: var(--dsw-alias-label-primary, #f4f4f6);
+  border-color: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.16));
+}
+.omf-dsh-doc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.1));
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #9ea3ad);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+.omf-dsh-doc-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.08));
+  color: var(--dsw-alias-label-primary, #f4f4f6);
+}
+.omf-dsh-doc-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* In-Page AI Drawer: Persistent History Switcher & Native AskUserQuestion Card */
+.omf-hist-wrap { position: relative; }
+.omf-hist-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 248px;
+  max-height: 290px;
+  overflow-y: auto;
+  z-index: 60;
+  padding: 6px;
+  border-radius: 11px;
+  background: var(--omf-surface);
+  border: 1px solid var(--omf-border-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.omf-hist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--omf-muted);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.omf-hist-row:hover { background: var(--omf-hover); color: var(--omf-text); }
+.omf-hist-row.active { background: var(--omf-surface-2); color: var(--omf-text); font-weight: 600; }
+.omf-uq-card {
+  margin: 0 12px 8px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--omf-surface);
+  border: 1px solid rgba(86, 134, 254, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex-shrink: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.omf-uq-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--omf-border);
+  background: var(--omf-bg);
+  color: var(--omf-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.omf-uq-opt:hover { border-color: var(--omf-border-strong); }
+.omf-uq-opt.selected { border-color: var(--omf-brand); background: var(--omf-brand-soft); }
+
 /* Native DSH Settings Section (settings.section — self-contained theme tokens inside Settings Portal!) */
 .omf-set-sec {
   --omf-bg: var(--dsw-alias-bg-base, #151517);
@@ -2100,7 +2609,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
     let katexReadyPromise = null;
     function ensureAssets() {
       if (typeof document === 'undefined') return Promise.resolve();
-      ['dsh-oh-my-finals-styles', 'dsh-oh-my-finals-styles-v2', 'dsh-oh-my-finals-styles-v3', 'dsh-oh-my-finals-styles-v4', 'dsh-oh-my-finals-styles-v5', 'dsh-oh-my-finals-styles-v6', 'dsh-oh-my-finals-styles-v7', 'dsh-oh-my-finals-styles-v8', 'dsh-oh-my-finals-styles-v9'].forEach(id => {
+      ['dsh-oh-my-finals-styles', 'dsh-oh-my-finals-styles-v2', 'dsh-oh-my-finals-styles-v3', 'dsh-oh-my-finals-styles-v4', 'dsh-oh-my-finals-styles-v5', 'dsh-oh-my-finals-styles-v6', 'dsh-oh-my-finals-styles-v7', 'dsh-oh-my-finals-styles-v8', 'dsh-oh-my-finals-styles-v9', 'dsh-oh-my-finals-styles-v10'].forEach(id => {
         const old = document.getElementById(id);
         if (old) old.remove();
       });
@@ -2972,9 +3481,10 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       );
     }
 
-    // ===== Priority-#1 USB / LAN / Clean-Window Tablet Cast Workbench + First-Run Onboarding + Aspect-Fit Viewer =====
-    const CAST_ONBOARD_KEY = 'dsh_omf_cast_onboarded_v1';
+    // ===== Equal-Priority Calm Tablet Cast Workbench (USB / LAN / Window / Upload + Interactive Viewer + Filmstrip) =====
     const PINNED_CAST_APPS_KEY = 'dsh_omf_pinned_cast_apps_v1';
+    const LAST_CAST_TARGET_KEY = 'dsh_omf_last_cast_target_v1';
+    const EXPECTED_CAPTURE_ENGINE = 6;
 
     function loadPinnedCastApps() {
       try {
@@ -2983,7 +3493,26 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       } catch { return []; }
     }
 
-    const EXPECTED_CAPTURE_ENGINE = 5;
+    function loadLastCastTarget() {
+      try {
+        const obj = JSON.parse(localStorage.getItem(LAST_CAST_TARGET_KEY) || 'null');
+        return obj && obj.key ? obj : null;
+      } catch { return null; }
+    }
+
+    function saveLastCastTarget(src) {
+      if (!src || !src.key) return;
+      try {
+        localStorage.setItem(LAST_CAST_TARGET_KEY, JSON.stringify({
+          key: src.key,
+          kind: src.kind,
+          transport: src.transport || null,
+          serial: src.serial || null,
+          owner: src.owner || null,
+          label: src.label || '上次设备',
+        }));
+      } catch {}
+    }
 
     function b64ToBytes(b64) {
       if (!b64) return null;
@@ -3003,12 +3532,12 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       out[o++] = sps[1];
       out[o++] = sps[2];
       out[o++] = sps[3];
-      out[o++] = 0xff; // 4-byte NAL length prefix (lengthSizeMinusOne = 3)
-      out[o++] = 0xe1; // 1 SPS
+      out[o++] = 0xff;
+      out[o++] = 0xe1;
       out[o++] = (sps.length >> 8) & 0xff;
       out[o++] = sps.length & 0xff;
       out.set(sps, o); o += sps.length;
-      out[o++] = 0x01; // 1 PPS
+      out[o++] = 0x01;
       out[o++] = (pps.length >> 8) & 0xff;
       out[o++] = pps.length & 0xff;
       out.set(pps, o);
@@ -3049,16 +3578,17 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       return out;
     }
 
-    function TabletCastWorkbench({ castStatus, questionId, questionType, platform, castLeftPct, onSetCastLeftPct, onStartLan, onStopLan, onUsbDirect, onSelectIp, onClearFrame, onPushLocalDataUrl, onGradeWithAi, onClose, showToast, grading }) {
-      const [showGuide, setShowGuide] = useState(() => {
-        try { return localStorage.getItem(CAST_ONBOARD_KEY) !== '1'; } catch { return true; }
-      });
-      const [connTab, setConnTab] = useState('usb'); // 'usb' | 'lan' | 'window'
+    function TabletCastWorkbench({ castStatus, questionId, questionType, platform, freeMode, liveCaptureRef, castLeftPct, onSetCastLeftPct, onStartLan, onStopLan, onUsbDirect, onSelectIp, onClearFrame, onPushLocalDataUrl, onGradeWithAi, onClose, showToast, grading }) {
+      // Equal-priority chooser: null shows symmetric 2x2 hub; user picks freely!
+      const [selectedWay, setSelectedWay] = useState(null); // null | 'usb' | 'lan' | 'window' | 'upload'
+      const [switcherOpen, setSwitcherOpen] = useState(false);
+      const [showHelp, setShowHelp] = useState(false);
       const [showQr, setShowQr] = useState(false);
-      const [showPicker, setShowPicker] = useState(true);
+      const [showLanIpBox, setShowLanIpBox] = useState(false);
       const [showOtherWindows, setShowOtherWindows] = useState(false);
       const [winQuery, setWinQuery] = useState('');
       const [pinnedApps, setPinnedApps] = useState(() => loadPinnedCastApps());
+      const [lastTarget, setLastTarget] = useState(() => loadLastCastTarget());
       const [sources, setSources] = useState([]);
       const [binInfo, setBinInfo] = useState(null);
       const [backendStale, setBackendStale] = useState(false);
@@ -3070,7 +3600,6 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const [showPairFields, setShowPairFields] = useState(false);
       const [pairAddr, setPairAddr] = useState('');
       const [pairCode, setPairCode] = useState('');
-      const [fitMode, setFitMode] = useState('contain'); // 'contain' | 'width'
       const [h264Quality, setH264Quality] = useState('native'); // 'native' | 'hd' | 'smooth'
       const [naturalDim, setNaturalDim] = useState(null); // { w, h }
       const [nativeCap, setNativeCap] = useState(() => (castStatus && castStatus.nativeCapture) || { running: false, activeTarget: null, streamMode: 'image', streamId: 0, savedPageCount: 0, permissionRequired: false, lastError: null });
@@ -3078,25 +3607,48 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const [h264Status, setH264Status] = useState(null); // { state, message }
       const [h264Stats, setH264Stats] = useState({ fps: 0, mode: '硬件' });
       const [h264Fallback, setH264Fallback] = useState(false);
+      const [h264ReconnectSeq, setH264ReconnectSeq] = useState(0);
       const [capNotice, setCapNotice] = useState(null); // { message, permissionRequired }
       const [usbBusy, setUsbBusy] = useState(false);
       const [usbHint, setUsbHint] = useState('');
       const [displayedSrc, setDisplayedSrc] = useState('');
       const [viewPage, setViewPage] = useState(0); // 0 = live latest, >=1 = specific page number
+
+      // Interactive Viewer Controls: zoom, pan, fitMode, rotation, freeze, lightbox, drag-drop
+      const [fitMode, setFitMode] = useState('contain'); // 'contain' | 'width'
+      const [zoom, setZoom] = useState(1);
+      const [pan, setPan] = useState({ x: 0, y: 0 });
+      const [panning, setPanning] = useState(false);
+      const [rotation, setRotation] = useState(0); // 0 | 90 | 180 | 270
+      const [paused, setPaused] = useState(false);
+      const [lightboxOpen, setLightboxOpen] = useState(false);
+      const [dragOver, setDragOver] = useState(false);
+
       const fileInputRef = useRef(null);
       const videoCanvasRef = useRef(null);
+      const lightboxCanvasRef = useRef(null);
+      const panStartRef = useRef(null);
+      const pausedRef = useRef(false);
       const imgBusyRef = useRef(false);
       const imgPendingUrlRef = useRef('');
       const blobUrlRef = useRef('');
-      const autoTabPickedRef = useRef(false);
       const pasteShortcut = platform === 'win32' ? 'Ctrl+V' : '⌘V';
 
-      const finishGuide = (targetTab) => {
-        try { localStorage.setItem(CAST_ONBOARD_KEY, '1'); } catch {}
-        setShowGuide(false);
-        if (targetTab) setConnTab(targetTab);
-        setShowPicker(true);
-      };
+      useEffect(() => { pausedRef.current = paused; }, [paused]);
+
+      // Esc closes lightbox or overlay switcher cleanly
+      useEffect(() => {
+        if (!lightboxOpen && !switcherOpen && !showHelp) return;
+        const onKey = (e) => {
+          if (e.key === 'Escape') {
+            if (lightboxOpen) setLightboxOpen(false);
+            else if (showHelp) setShowHelp(false);
+            else if (switcherOpen) setSwitcherOpen(false);
+          }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, [lightboxOpen, switcherOpen, showHelp]);
 
       const rememberPinnedApp = (owner) => {
         const clean = String(owner || '').trim();
@@ -3109,15 +3661,14 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         });
       };
 
-      // Sync nativeCapture status from SSE/poll status updates
       useEffect(() => {
         if (castStatus && castStatus.nativeCapture) {
           setNativeCap(castStatus.nativeCapture);
         }
       }, [castStatus && castStatus.nativeCapture]);
 
-      const loadSources = useCallback(async (overridePinned) => {
-        setSourcesLoading(true);
+      const loadSources = useCallback(async (overridePinned, silent = false) => {
+        if (!silent) setSourcesLoading(true);
         try {
           const apps = overridePinned || pinnedApps;
           const qs = apps && apps.length ? ('?pinnedApps=' + encodeURIComponent(apps.join(','))) : '';
@@ -3128,34 +3679,35 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             setBackendStale(!d.engineVersion || Number(d.engineVersion) < EXPECTED_CAPTURE_ENGINE);
             if (d.binInfo) setBinInfo(d.binInfo);
             if (d.status) setNativeCap(d.status);
-            // Smart initial tab selection on first scan: pick whichever already has a live connection!
-            if (!autoTabPickedRef.current) {
-              autoTabPickedRef.current = true;
-              const hasUsb = d.sources.some(s => s.kind === 'adb' && s.transport === 'usb');
-              const hasLan = d.sources.some(s => s.kind === 'adb' && s.transport === 'lan');
-              const hasProjWin = d.sources.some(s => s.category === 'projection' || s.category === 'display-ext');
-              if (hasProjWin && !hasUsb && !hasLan) setConnTab('window');
-              else if (hasLan && !hasUsb) setConnTab('lan');
-              else if (hasUsb) setConnTab('usb');
-              else if (hasProjWin) setConnTab('window');
-            }
           }
         } catch {}
-        finally { setSourcesLoading(false); }
+        finally { if (!silent) setSourcesLoading(false); }
       }, [pinnedApps]);
 
-      // Auto-scan available USB devices, LAN devices & projection windows immediately on open!
+      // Initial scan on open (re-attaches seamlessly if a stream is already active in background!)
       useEffect(() => {
-        loadSources();
+        loadSources(null, false);
       }, [loadSources]);
 
-      // Clean up native capture loop & blob URL on unmount
+      const frameMeta = castStatus && castStatus.frame;
+      const isLanRunning = !!(castStatus && castStatus.running);
+      const isNativeRunning = Boolean(nativeCap && nativeCap.running);
+      const hasContent = isNativeRunning || !!frameMeta;
+      const savedSnapCnt = (nativeCap && nativeCap.savedPageCount) || 0;
+
+      // Plug-and-play auto-discovery every 2.6s ONLY while choosing/switching sources (zero overhead during live view!)
+      useEffect(() => {
+        if (hasContent && !switcherOpen) return;
+        const iv = setInterval(() => { loadSources(null, true); }, 2600);
+        return () => clearInterval(iv);
+      }, [hasContent, switcherOpen, loadSources]);
+
+      // NOTE: Intentionally do NOT call /capture/stop on unmount so collapsing/switching tabs keeps your tablet live!
       useEffect(() => () => {
         if (blobUrlRef.current) { try { URL.revokeObjectURL(blobUrlRef.current); } catch {} blobUrlRef.current = ''; }
-        fetch(API_BASE + '/capture/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
       }, []);
 
-      // Hardware WebCodecs H.264 Live Video Player (USB & LAN Android ~80-150ms, 30-60fps, zero scrcpy!)
+      // Hardware WebCodecs H.264 Live Video Player (AVCC + auto software recovery + auto reconnect + pause freeze)
       const isH264StreamMode = Boolean(
         nativeCap && nativeCap.running && nativeCap.streamMode === 'h264' && !h264Fallback && typeof VideoDecoder !== 'undefined'
       );
@@ -3169,6 +3721,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           return;
         }
         let aborted = false;
+        let retryTimer = null;
         const ctrl = new AbortController();
         let decoder = null;
         let configured = false;
@@ -3176,7 +3729,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         let waitingForKey = true;
         let accelMode = 'prefer-hardware';
         let lastCfg = { codec: 'avc1.640028', sps: null, pps: null };
-        let lastKeyRaw = null; // { data, tsMs }
+        let lastKeyRaw = null;
         let framesIn = 0;
         let framesOut = 0;
         let fpsFrames = 0;
@@ -3245,7 +3798,6 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           let chosenConfig = null;
           let chosenAvcc = false;
 
-          // Prefer universal ISO AVCC (description: avcC) for rock-solid Apple VideoToolbox & Chromium decode!
           for (const c of candidates) {
             if (avcC) {
               const tryAvcc = { codec: c, description: avcC, hardwareAcceleration: accelMode, optimizeForLatency: true };
@@ -3276,6 +3828,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
                 framesOut += 1;
                 fpsFrames += 1;
                 if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+                if (pausedRef.current) return;
                 const canvas = videoCanvasRef.current;
                 if (canvas) {
                   const w = vf.displayWidth || vf.codedWidth || 0;
@@ -3318,7 +3871,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
         (async () => {
           try {
-            const resp = await fetch(API_BASE + '/capture/adb-video?sid=' + h264StreamId, {
+            const resp = await fetch(API_BASE + '/capture/adb-video?sid=' + h264StreamId + '&r=' + h264ReconnectSeq, {
               signal: ctrl.signal,
               cache: 'no-store',
             });
@@ -3378,21 +3931,51 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
               }
               if (off > 0) acc = acc.slice(off);
             }
-          } catch {}
+            // Auto-reconnect on unexpected drop while stream is still live
+            if (!aborted) {
+              retryTimer = setTimeout(() => { if (!aborted) setH264ReconnectSeq(n => n + 1); }, 650);
+            }
+          } catch {
+            if (!aborted) {
+              retryTimer = setTimeout(() => { if (!aborted) setH264ReconnectSeq(n => n + 1); }, 900);
+            }
+          }
         })();
 
         return () => {
           aborted = true;
           clearInterval(fpsTimer);
+          if (retryTimer) clearTimeout(retryTimer);
           try { ctrl.abort(); } catch {}
           resetDecoder();
         };
-      }, [isH264StreamMode, h264StreamId]);
+      }, [isH264StreamMode, h264StreamId, h264ReconnectSeq]);
 
-      // Non-preemptive single-flight Blob image pump (zero starvation & zero double-fetch for Window Capture / Scratchpad / Fallback!)
+      // Mirror live H.264 canvas smoothly into fullscreen Lightbox canvas while open!
+      useEffect(() => {
+        if (!lightboxOpen || !isH264StreamMode || !h264HasFrame || viewPage > 0) return;
+        let raf = 0;
+        const copyLoop = () => {
+          const srcC = videoCanvasRef.current;
+          const dstC = lightboxCanvasRef.current;
+          if (srcC && dstC && srcC.width && srcC.height) {
+            if (dstC.width !== srcC.width || dstC.height !== srcC.height) {
+              dstC.width = srcC.width;
+              dstC.height = srcC.height;
+            }
+            const ctx = dstC.getContext('2d');
+            if (ctx) ctx.drawImage(srcC, 0, 0);
+          }
+          raf = requestAnimationFrame(copyLoop);
+        };
+        raf = requestAnimationFrame(copyLoop);
+        return () => cancelAnimationFrame(raf);
+      }, [lightboxOpen, isH264StreamMode, h264HasFrame, viewPage]);
+
+      // Non-preemptive single-flight Blob image pump (Window Capture / Scratchpad / Saved Pages)
       const latestFrameId = castStatus && castStatus.frame ? castStatus.frame.id : 0;
-      const totalPages = (castStatus && castStatus.frame && castStatus.frame.pageCount) || 1;
-      useEffect(() => { setViewPage(0); }, [latestFrameId]);
+      const totalPages = Math.max(savedSnapCnt, (castStatus && castStatus.frame && castStatus.frame.pageCount) || 1);
+      useEffect(() => { if (!savedSnapCnt) setViewPage(0); }, [latestFrameId, savedSnapCnt]);
 
       const pumpImageUrl = useCallback(async (url) => {
         if (!url) return;
@@ -3437,21 +4020,25 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           if (!isH264StreamMode) setNaturalDim(null);
           return;
         }
-        // Skip redundant image fetches while H.264 hardware canvas is actively displaying live video (unless previewing a saved page!)
+        if (paused && viewPage === 0) return;
         if (isH264StreamMode && h264HasFrame && viewPage === 0) return;
         const nextUrl = API_BASE + '/cast/frame?v=' + latestFrameId + (viewPage > 0 ? ('&page=' + viewPage) : '');
         pumpImageUrl(nextUrl);
-      }, [latestFrameId, viewPage, isH264StreamMode, h264HasFrame, pumpImageUrl]);
+      }, [latestFrameId, viewPage, isH264StreamMode, h264HasFrame, paused, pumpImageUrl]);
 
       const prevFrameIdRef = useRef(0);
       useEffect(() => {
         if (latestFrameId > 0 && prevFrameIdRef.current === 0) {
           setShowQr(false);
-          setShowPicker(false);
-          setShowGuide(false);
+          setSwitcherOpen(false);
         }
         prevFrameIdRef.current = latestFrameId;
       }, [latestFrameId]);
+
+      const resetViewTransform = () => {
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+      };
 
       const startNativeCapture = async (src, overrideQuality) => {
         if (!src || capBusy) return;
@@ -3463,6 +4050,12 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         setH264Fallback(false);
         setH264HasFrame(false);
         setH264Status(null);
+        setPaused(false);
+        setViewPage(0);
+        if (!overrideQuality) {
+          setRotation(0);
+          resetViewTransform();
+        }
         if (src.kind === 'window' && src.category === 'other' && src.owner) {
           rememberPinnedApp(src.owner);
         }
@@ -3481,35 +4074,44 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           if (d && d.status) setNativeCap(d.status);
           if (!r.ok || !d.ok) {
             setCapNotice({
-              message: (d && d.error) || '捕获失败，请重试或切换连接方式',
+              message: (d && d.error) || '连接失败，请重试或换一种方式',
               permissionRequired: Boolean(d && d.permissionRequired),
             });
             return;
           }
-          try { localStorage.setItem(CAST_ONBOARD_KEY, '1'); } catch {}
-          setShowGuide(false);
-          setShowPicker(false);
+          saveLastCastTarget(src);
+          setLastTarget(loadLastCastTarget());
+          setSwitcherOpen(false);
           setShowQr(false);
-          showToast('已开启实时投屏：' + (src.label || '投屏') + '，写完直接点「AI 判题」');
+          if (!overrideQuality) showToast('已连接：' + (src.label || '平板画面'));
         } catch (err) {
-          setCapNotice({ message: '启动捕获失败：' + (err.message || err), permissionRequired: false });
+          setCapNotice({ message: '启动连接失败：' + (err.message || err), permissionRequired: false });
         } finally {
           setCapBusy(false);
         }
       };
 
-      const stopNativeCapture = async () => {
+      const disconnectAll = async () => {
         try {
-          const r = await fetch(API_BASE + '/capture/stop', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ clearPages: false }),
-          });
-          const d = await r.json();
-          if (d && d.status) setNativeCap(d.status);
+          if (isNativeRunning) {
+            const r = await fetch(API_BASE + '/capture/stop', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ clearPages: false }),
+            });
+            const d = await r.json();
+            if (d && d.status) setNativeCap(d.status);
+          }
+          if (isLanRunning && onStopLan) await onStopLan();
+          await onClearFrame();
           setH264HasFrame(false);
           setH264Status(null);
-          showToast('已停止实时捕获');
+          setPaused(false);
+          setViewPage(0);
+          setSwitcherOpen(false);
+          setSelectedWay(null);
+          resetViewTransform();
+          showToast('已断开投屏连接');
         } catch {}
       };
 
@@ -3525,39 +4127,95 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           });
           const d = await r.json();
           if (!r.ok || !d.ok) {
-            setCapNotice({ message: (d && d.error) || '无线直连失败', permissionRequired: false });
+            setCapNotice({ message: (d && d.error) || '无线连接失败', permissionRequired: false });
             return;
           }
           if (Array.isArray(d.sources)) setSources(d.sources);
-          else await loadSources();
-          setConnTab('lan');
+          else await loadSources(null, true);
+          setSelectedWay('lan');
           setWirelessAddr('');
           setPairAddr('');
           setPairCode('');
-          showToast(d.message || '局域网无线直连成功！');
-          // Auto-start capturing the newly connected wireless ADB device!
+          setShowLanIpBox(false);
+          showToast(d.message || '无线连接成功');
           const newlyAdded = (d.sources || []).find(s => s.kind === 'adb' && s.serial === d.wirelessSerial);
           if (newlyAdded) startNativeCapture(newlyAdded);
         } catch (err) {
-          setCapNotice({ message: '无线直连异常：' + (err.message || err), permissionRequired: false });
+          setCapNotice({ message: '无线连接异常：' + (err.message || err), permissionRequired: false });
         } finally {
           setWirelessBusy(false);
         }
       };
 
+      // Grab instant crisp PNG from live native/HD H.264 canvas (~35ms instead of 2.5s screencap!)
+      const getFastLiveCanvasDataUrl = () => {
+        if (!isH264StreamMode || !h264HasFrame || !videoCanvasRef.current) return null;
+        const q = (nativeCap && nativeCap.h264Quality) || h264Quality;
+        if (q === 'smooth') return null; // smooth mode is lower res -> prefer native lossless screencap
+        try {
+          if (videoCanvasRef.current.width >= 600) {
+            return videoCanvasRef.current.toDataURL('image/png');
+          }
+        } catch {}
+        return null;
+      };
+
+      // Expose fresh snapshot preparation to parent (used by Free Tablet mode AI chat & quick chips!)
+      const prepareLiveSnapshotForAi = async () => {
+        if (nativeCap && nativeCap.running) {
+          const fastDataUrl = getFastLiveCanvasDataUrl();
+          try {
+            const r = await fetch(API_BASE + '/capture/grade-snap', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ questionId: questionId || (freeMode ? 'FREE' : null), dataUrl: fastDataUrl }),
+            });
+            const d = await r.json();
+            if (d && d.status) setNativeCap(d.status);
+            if (!r.ok || !d.ok) {
+              if (h264HasFrame && videoCanvasRef.current) {
+                return { ready: true, overrideDataUrl: videoCanvasRef.current.toDataURL('image/png') };
+              }
+              return { ready: false, error: (d && d.error) || '获取画面失败' };
+            }
+            return { ready: true, overrideDataUrl: null };
+          } catch (err) {
+            if (h264HasFrame && videoCanvasRef.current) {
+              return { ready: true, overrideDataUrl: videoCanvasRef.current.toDataURL('image/png') };
+            }
+            return { ready: false, error: '获取画面失败：' + (err.message || err) };
+          }
+        }
+        if (castStatus && castStatus.frame) {
+          return { ready: true, overrideDataUrl: null };
+        }
+        return { ready: false, error: null };
+      };
+
+      if (liveCaptureRef) {
+        liveCaptureRef.current = {
+          hasContent,
+          prepareSnapshot: prepareLiveSnapshotForAi,
+        };
+      }
+      useEffect(() => () => {
+        if (liveCaptureRef) liveCaptureRef.current = null;
+      }, [liveCaptureRef]);
+
       const saveCurrentPageSnapshot = async () => {
         if (snapBusy) return;
         setSnapBusy(true);
         try {
+          const fastDataUrl = getFastLiveCanvasDataUrl();
           const r = await fetch(API_BASE + '/capture/snapshot', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ questionId: questionId || null }),
+            body: JSON.stringify({ questionId: questionId || null, dataUrl: fastDataUrl }),
           });
           const d = await r.json();
           if (d && d.status) setNativeCap(d.status);
           if (!r.ok || !d.ok) throw new Error((d && d.error) || '保存失败');
-          showToast('已将当前画面存为第 ' + d.savedPageCount + ' 页（点 AI 判题时将与后续页面一并发送）');
+          showToast('已保存第 ' + d.savedPageCount + ' 页');
         } catch (err) {
           showToast('存页失败：' + (err.message || err));
         } finally {
@@ -3565,47 +4223,29 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         }
       };
 
+      const deleteSavedPage = async (pageNum, e) => {
+        if (e) e.stopPropagation();
+        try {
+          const r = await fetch(API_BASE + '/capture/snapshots/' + pageNum, { method: 'DELETE' });
+          const d = await r.json();
+          if (d && d.status) setNativeCap(d.status);
+          if (viewPage === pageNum || viewPage > (d.savedPageCount || 0)) setViewPage(0);
+          showToast('已移除第 ' + pageNum + ' 页');
+        } catch {}
+      };
+
       const openMacPermission = async () => {
         await fetch(API_BASE + '/capture/open-permission', { method: 'POST' }).catch(() => {});
-        showToast('已打开系统设置，勾选 DeepSeek Harness 后重启即可捕获桌面窗口');
+        showToast('已打开系统设置，勾选 DeepSeek Harness 并重启即可捕获窗口');
       };
 
       const handleGradeClick = async () => {
-        if (nativeCap && nativeCap.running) {
-          try {
-            const r = await fetch(API_BASE + '/capture/grade-snap', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ questionId: questionId || null }),
-            });
-            const d = await r.json();
-            if (d && d.status) setNativeCap(d.status);
-            if (!r.ok || !d.ok) {
-              if (h264HasFrame && videoCanvasRef.current) {
-                const snapUrl = videoCanvasRef.current.toDataURL('image/png');
-                await onGradeWithAi(snapUrl);
-                return;
-              }
-              showToast((d && d.error) || '抓取高清画面失败');
-              return;
-            }
-          } catch (err) {
-            if (h264HasFrame && videoCanvasRef.current) {
-              const snapUrl = videoCanvasRef.current.toDataURL('image/png');
-              await onGradeWithAi(snapUrl);
-              return;
-            }
-            showToast('抓取高清画面失败：' + (err.message || err));
-            return;
-          }
-          await onGradeWithAi(null);
+        const snap = await prepareLiveSnapshotForAi();
+        if (!snap.ready) {
+          showToast(snap.error || '请先选择一种投屏方式或粘贴图片');
           return;
         }
-        if (castStatus && castStatus.frame) {
-          await onGradeWithAi(null);
-          return;
-        }
-        showToast('请先通过 USB、局域网或捕获窗口接入平板画面');
+        await onGradeWithAi(snap.overrideDataUrl || null);
       };
 
       const handleFileUpload = (file) => {
@@ -3615,8 +4255,9 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           if (typeof reader.result === 'string') {
             await onPushLocalDataUrl(reader.result, 'local-upload');
             setShowQr(false);
-            setShowPicker(false);
-            setShowGuide(false);
+            setSwitcherOpen(false);
+            setPaused(false);
+            resetViewTransform();
           }
         };
         reader.readAsDataURL(file);
@@ -3634,201 +4275,133 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         }
       };
 
-      const frameMeta = castStatus && castStatus.frame;
-      const isLanRunning = !!(castStatus && castStatus.running);
-      const isNativeRunning = Boolean(nativeCap && nativeCap.running);
-      const hasContent = isNativeRunning || !!frameMeta;
-      const savedSnapCnt = (nativeCap && nativeCap.savedPageCount) || 0;
+      const handleDrop = (e) => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f && f.type && f.type.startsWith('image/')) {
+          e.preventDefault();
+          e.stopPropagation();
+          setDragOver(false);
+          handleFileUpload(f);
+        } else {
+          setDragOver(false);
+        }
+      };
 
-      // Partition sources cleanly by USB / LAN / Window (filtering unrelated desktop programs!)
+      // Interactive Zoom & Pan Handlers
+      const adjustZoom = (next) => {
+        const clamped = Math.round(Math.max(1, Math.min(3.2, next)) * 100) / 100;
+        setZoom(clamped);
+        if (clamped <= 1.01) setPan({ x: 0, y: 0 });
+        else setFitMode('contain');
+      };
+
+      const onViewportWheel = (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          const delta = e.deltaY < 0 ? 0.2 : -0.2;
+          adjustZoom(zoom + delta);
+        }
+      };
+
+      const onViewportMouseDown = (e) => {
+        if (zoom <= 1.01 || e.button !== 0) return;
+        if (e.target && e.target.closest && e.target.closest('.omf-cast-floatbar')) return;
+        e.preventDefault();
+        setPanning(true);
+        panStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+        const onMove = (me) => {
+          if (!panStartRef.current) return;
+          setPan({ x: me.clientX - panStartRef.current.x, y: me.clientY - panStartRef.current.y });
+        };
+        const onUp = () => {
+          setPanning(false);
+          panStartRef.current = null;
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      };
+
+      // Partition sources neutrally with ZERO forced priority
       const usbDevices = sources.filter(s => s.kind === 'adb' && s.transport === 'usb');
       const lanAdbDevices = sources.filter(s => s.kind === 'adb' && s.transport === 'lan');
-      const recommendedWindows = sources.filter(s => s.category === 'projection' || s.category === 'display-ext');
+      const castWindows = sources.filter(s => s.category === 'projection' || s.category === 'display-ext');
       const otherWindowsAll = sources.filter(s => s.category === 'other');
       const filteredOtherWindows = winQuery.trim()
         ? otherWindowsAll.filter(s => (s.label + ' ' + (s.owner || '')).toLowerCase().includes(winQuery.trim().toLowerCase()))
         : otherWindowsAll;
-      const adbFallbackSource = usbDevices[0] || lanAdbDevices[0] || null;
+      const lastTargetMatched = lastTarget ? sources.find(s => s.key === lastTarget.key) : null;
       const isCastWide = typeof castLeftPct === 'number' && castLeftPct <= 40;
+
+      const activeSourceTitle = isNativeRunning
+        ? ((nativeCap.activeTarget && nativeCap.activeTarget.label) || '已连接平板')
+        : (frameMeta
+            ? ({ 'tablet-canvas': '平板手写纸', 'tablet-upload': '平板拍照/截屏', 'local-upload': '本地图片', 'window-capture': '电脑窗口', 'adb-direct': '平板镜像' }[frameMeta.source] || '已同步画面')
+            : (isLanRunning ? '扫码手写纸就绪' : '平板投屏'));
 
       const renderSourceRow = (src) => {
         const isActive = isNativeRunning && nativeCap.activeTarget && nativeCap.activeTarget.key === src.key;
         const iconNm = src.kind === 'adb' ? (src.transport === 'lan' ? 'wifi' : 'usb') : 'monitor';
         return h('button', {
           key: src.key,
-          className: 'omf-cap-item' + (isActive ? ' active' : (src.recommended ? ' rec' : '')),
+          className: 'omf-cap-item' + (isActive ? ' active' : ''),
           disabled: capBusy,
           onClick: () => startNativeCapture(src),
         },
           h('span', { className: 'omf-cap-icon' }, h(Icon, { name: iconNm, size: 15 })),
           h('div', { style: { flex: 1, minWidth: 0 } },
             h('div', { style: { fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, src.label),
-            h('div', { style: { fontSize: 11, color: 'var(--omf-dim)', fontFamily: 'var(--omf-mono)', marginTop: 1 } }, src.subLabel || '')
+            h('div', { style: { fontSize: 11, color: 'var(--omf-dim)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, src.subLabel || '')
           ),
-          h('span', { className: 'omf-chip ' + (isActive ? 'ac' : (src.recommended ? 'code' : '')) }, isActive ? '捕获中' : (src.badge || '窗口'))
+          h('span', { className: 'omf-chip ' + (isActive ? 'ac' : '') }, isActive ? '连接中' : (src.badge || '选择'))
         );
       };
 
-      return h('div', { className: 'omf-ide-right', onPaste: handlePaste, tabIndex: 0, style: { outline: 'none' } },
-        // Top Toolbar: Status + Width Preset + Onboarding Help + AI Grade CTA + Close
-        h('div', { className: 'omf-ide-bar' },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 } },
-            h(Icon, { name: 'tablet', size: 14 }),
-            h('span', { style: { fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap' } }, '平板投屏'),
-            h('span', { className: 'omf-chip ' + (hasContent ? 'ac' : (isLanRunning ? 'code' : '')), style: { overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 175 } },
-              isNativeRunning
-                ? ('实时 · ' + ((nativeCap.activeTarget && nativeCap.activeTarget.label) || '已连接'))
-                : (frameMeta
-                    ? (frameMeta.live ? ('实时同步 #' + frameMeta.id) : (totalPages > 1 ? ('已同步 · 共 ' + totalPages + ' 页') : ('已同步 #' + frameMeta.id)))
-                    : (isLanRunning ? '扫码就绪' : '待连接'))
-            )
-          ),
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 } },
-            onSetCastLeftPct ? h('button', {
-              className: 'omf-btn omf-btn-sm omf-btn-ghost',
-              onClick: () => onSetCastLeftPct(isCastWide ? 50 : 35),
-              title: isCastWide ? '恢复左右 1:1 均分（也可拖拽中轴自由调宽）' : '加宽投屏区占比（也可拖拽中轴自由调宽）',
-              style: { fontSize: 11.5, padding: '0 6px' },
-            }, isCastWide ? '均分' : '加宽') : null,
-            h('button', {
-              className: 'omf-btn omf-btn-sm omf-btn-ghost',
-              onClick: () => setShowGuide(g => !g),
-              title: '查看首次连接引导（USB / 局域网 / 窗口捕获）',
-              style: { width: 26, padding: 0 },
-            }, h(Icon, { name: 'help', size: 13 })),
-            h('button', {
-              className: 'omf-btn omf-btn-sm omf-btn-cta',
-              disabled: grading || !hasContent,
-              onClick: handleGradeClick,
-              title: questionType === 'step' ? '抓取高清画面交由 AI 按评分细则逐行批改' : '抓取平板演算草稿交由 AI 核对思路与选项',
-            }, h(Icon, { name: 'sparkles', size: 13 }), grading ? '判题中...' : 'AI 判题'),
-            onClose ? h('button', {
-              className: 'omf-btn omf-btn-sm omf-btn-ghost',
-              onClick: () => { stopNativeCapture(); onClose(); },
-              title: '关闭投屏面板',
-              style: { padding: '0 5px' },
-            }, h(Icon, { name: 'close', size: 13 })) : null
-          )
-        ),
+      // Shared Equal-Priority Connection Selector Content (used both in idle state and overlay switcher sheet!)
+      const renderWayChooser = (isOverlay) => {
+        const ways = [
+          { key: 'usb', icon: 'usb', title: 'USB 数据线', desc: '插线连平板，镜像屏幕或开手写纸', count: usbDevices.length ? (usbDevices.length + ' 台就绪') : '' },
+          { key: 'lan', icon: 'wifi', title: '局域网无线', desc: '同 Wi-Fi 无线镜像或扫码手写纸', count: lanAdbDevices.length ? (lanAdbDevices.length + ' 台就绪') : (isLanRunning ? '扫码已开' : '') },
+          { key: 'window', icon: 'monitor', title: '电脑窗口', desc: '捕获随航、AirPlay、投屏软件或外接屏', count: castWindows.length ? (castWindows.length + ' 个窗口') : '' },
+          { key: 'upload', icon: 'image', title: '传图 / 粘贴', desc: '拖入图片、选文件或按 ' + pasteShortcut + ' 贴图', count: '' },
+        ];
 
-        // Clear 3-Way Connection Strip: [ USB 直连 | 局域网 | 捕获窗口 ] + Live Controls (存一页 / 停止 / 传图)
-        h('div', { className: 'omf-cast-subbar', style: { justifyContent: 'space-between' } },
-          h('div', { className: 'omf-cast-tabs', role: 'tablist' },
-            [
-              ['usb', 'usb', 'USB 直连', usbDevices.length],
-              ['lan', 'wifi', '局域网', lanAdbDevices.length],
-              ['window', 'monitor', '捕获窗口', recommendedWindows.length],
-            ].map(([tk, ic, lbl, cnt]) =>
-              h('button', {
-                key: tk,
-                role: 'tab',
-                'aria-selected': connTab === tk,
-                className: 'omf-cast-tab' + (connTab === tk ? ' active' : ''),
-                onClick: () => {
-                  setConnTab(tk);
-                  setShowGuide(false);
-                  setShowPicker(true);
-                  loadSources();
-                },
-              },
-                h(Icon, { name: ic, size: 12 }),
-                h('span', null, lbl),
-                cnt > 0 ? h('span', { style: { fontFamily: 'var(--omf-mono)', fontSize: 10, color: connTab === tk ? 'var(--omf-brand)' : 'var(--omf-dim)' } }, String(cnt)) : null
-              )
-            )
-          ),
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
-            isNativeRunning ? h('button', {
-              className: 'omf-btn omf-btn-sm',
-              disabled: snapBusy,
-              onClick: saveCurrentPageSnapshot,
-              title: '多页书写时先存当前页，翻页写完再点 AI 判题即可全部发送',
-            }, h(Icon, { name: 'plus', size: 12 }), savedSnapCnt > 0 ? ('存页(' + savedSnapCnt + ')') : '存一页') : null,
-            isNativeRunning ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-red', onClick: stopNativeCapture }, '停止') : null,
-            hasContent && !showPicker && !showGuide ? h('button', {
-              className: 'omf-btn omf-btn-sm omf-btn-ghost',
-              onClick: () => { setShowPicker(true); loadSources(); },
-            }, '换源') : null,
-            h('button', {
-              className: 'omf-btn omf-btn-sm omf-btn-ghost',
-              onClick: () => fileInputRef.current && fileInputRef.current.click(),
-              title: '选择本地图片，或直接 ' + pasteShortcut + ' 粘贴截屏',
-              style: { padding: '0 6px' },
-            }, h(Icon, { name: 'image', size: 12 })),
-            h('input', {
-              ref: fileInputRef, type: 'file', accept: 'image/*', style: { display: 'none' },
-              onChange: (e) => { handleFileUpload(e.target.files && e.target.files[0]); e.target.value = ''; },
-            })
-          )
-        ),
-
-        // Body Stage
-        h('div', { className: 'omf-cast-stage' },
-          // First-Run Onboarding Guide (reopenable via ?)
-          showGuide ? h('div', { className: 'omf-guide-card' },
-            h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 } },
-              h('div', null,
-                h('div', { style: { fontWeight: 600, fontSize: 13.5 } }, '首次使用 · 平板投屏与 AI 读图判题引导'),
-                h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)', marginTop: 2 } }, '所有选择 / 填空 / 大题均可投屏草稿或推导，拖动中间分隔条可自由调整投屏占比。')
+        return h('div', { className: 'omf-cast-hub-scroll' },
+          !isOverlay && freeMode ? h('div', { className: 'omf-free-cast-intro' },
+            h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+              h('div', { style: { fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 7 } },
+                h(Icon, { name: 'tablet', size: 15 }),
+                h('span', null, '无题模式')
               ),
-              h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => finishGuide(null), style: { width: 24, padding: 0 } }, h(Icon, { name: 'close', size: 12 }))
-            ),
-            binInfo ? h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
-              h('span', { className: 'omf-chip ' + (binInfo.adbPath ? 'ac' : 'p0') },
-                'adb：' + (binInfo.adbPath ? (binInfo.adbBundled ? '内置已就绪（USB + 局域网原画直采可用）' : '本机已就绪（USB + 局域网原画直采可用）') : '未检测到（放进插件 bin/ 即可开箱即用）')
+              h('div', { style: { fontSize: 12, color: 'var(--omf-muted)', lineHeight: 1.55 } },
+                '无需在电脑端加载题干。把平板上的 PDF 习题、GoodNotes 笔记、作业纸或内置手写纸投过来后，右侧 AI 助教可直接读图批改、讲透思路、转 LaTeX 笔记或自动收入当前科目错题库。'
               )
-            ) : null,
-            h('button', { className: 'omf-guide-opt', onClick: () => finishGuide('usb') },
-              h('span', { className: 'omf-cap-icon', style: { color: 'var(--omf-brand)' } }, h(Icon, { name: 'usb', size: 15 })),
-              h('div', { style: { flex: 1 } },
-                h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '1. USB 数据线直连（推荐安卓 · 原画直采 / 免录屏权限）'),
-                h('div', { style: { fontSize: 11.5, color: 'var(--omf-muted)', marginTop: 2 } }, '平板开启「开发者选项 → USB 调试」插线即识别，直接原画直采无遮挡；也支持一键转成局域网无线后拔线。')
-              )
-            ),
-            h('button', { className: 'omf-guide-opt', onClick: () => finishGuide('lan') },
-              h('span', { className: 'omf-cap-icon', style: { color: 'var(--omf-brand)' } }, h(Icon, { name: 'wifi', size: 15 })),
-              h('div', { style: { flex: 1 } },
-                h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '2. 局域网无线连接（免数据线 · 安卓 / iPad 通用）'),
-                h('div', { style: { fontSize: 11.5, color: 'var(--omf-muted)', marginTop: 2 } }, '安卓支持局域网无线 ADB 原画直采（免数据线、免第三方投屏软件）；任意平板也可用「零 App 扫码手写纸」同 Wi-Fi 秒连。')
-              )
-            ),
-            h('button', { className: 'omf-guide-opt', onClick: () => finishGuide('window') },
-              h('span', { className: 'omf-cap-icon', style: { color: 'var(--omf-brand)' } }, h(Icon, { name: 'monitor', size: 15 })),
-              h('div', { style: { flex: 1 } },
-                h('div', { style: { fontSize: 12.5, fontWeight: 600 } }, '3. 捕获电脑投影窗口（iPad 随航 / AirPlay / 幕享 / 笔记 App）'),
-                h('div', { style: { fontSize: 11.5, color: 'var(--omf-muted)', marginTop: 2 } }, '已自动过滤微信/终端/浏览器等无关窗口，默认只展示投屏软件窗口与外接扩展屏。')
-              )
-            ),
-            h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
-              h('button', { className: 'omf-btn omf-btn-sm omf-btn-cta', onClick: () => finishGuide(connTab) }, '开始连接')
+            )
+          ) : null,
+          isOverlay ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+            h('strong', { style: { fontSize: 13 } }, '切换投屏方式'),
+            h('div', { style: { display: 'flex', gap: 4 } },
+              hasContent ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-red', onClick: disconnectAll }, h(Icon, { name: 'power', size: 12 }), '断开当前') : null,
+              h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setSwitcherOpen(false), style: { width: 26, padding: 0 } }, h(Icon, { name: 'close', size: 13 }))
             )
           ) : null,
 
-          // Stale Backend Notice (only refreshing the webview does NOT reload Node.js host plugin files!)
           backendStale ? h('div', { className: 'omf-ai-notice', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 } },
             h('span', null, platform === 'win32'
-              ? '检测到后台插件仍为旧版引擎（仅刷新页面不会重载后台）。请彻底退出并重新打开 DeepSeek Harness，即可启用毫秒级 H.264 实时投屏！'
-              : '检测到后台插件仍为旧版引擎（仅按 ⌘R 刷新不会重载 Node 后台）。请按 ⌘Q 完全退出并重新打开 DeepSeek Harness，即可启用毫秒级 H.264 实时投屏！'
+              ? '检测到后台插件尚未更新，请彻底退出并重新打开 DeepSeek Harness 以启用新版投屏。'
+              : '检测到后台插件尚未更新（仅刷新页面不会重载后台），请按 ⌘Q 完全退出并重新打开 DeepSeek Harness。'
             ),
             h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setBackendStale(false), style: { padding: '0 4px', height: 20 } }, h(Icon, { name: 'close', size: 11 }))
           ) : null,
 
-          // Permission / Capture Notice
           capNotice ? h('div', { className: 'omf-ai-notice', style: { display: 'flex', flexDirection: 'column', gap: 8 } },
             h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 } },
               h('span', null, capNotice.message),
               h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setCapNotice(null), style: { padding: '0 4px', height: 20 } }, h(Icon, { name: 'close', size: 11 }))
             ),
-            capNotice.permissionRequired ? h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
-              adbFallbackSource ? h('button', {
-                className: 'omf-btn omf-btn-sm omf-btn-cta',
-                disabled: capBusy,
-                onClick: () => startNativeCapture(adbFallbackSource),
-              }, h(Icon, { name: 'tablet', size: 12 }), '改用设备原画直采（免录屏权限）') : null,
-              platform === 'darwin' ? h('button', {
-                className: 'omf-btn omf-btn-sm',
-                onClick: openMacPermission,
-              }, '打开 macOS 录屏权限设置') : null
+            capNotice.permissionRequired && platform === 'darwin' ? h('div', { style: { display: 'flex', gap: 6 } },
+              h('button', { className: 'omf-btn omf-btn-sm', onClick: openMacPermission }, '打开 macOS 录屏权限设置')
             ) : null
           ) : null,
 
@@ -3837,267 +4410,540 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setUsbHint(''), style: { padding: '0 4px', height: 20 } }, h(Icon, { name: 'close', size: 11 }))
           ) : null,
 
-          // ===== TAB 1: USB 直连 =====
-          !showGuide && connTab === 'usb' && (showPicker || !hasContent) ? h('div', { className: 'omf-cap-picker' },
-            h('div', { className: 'omf-cap-head' },
-              h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
-                h('strong', { style: { fontSize: 12.5 } }, 'USB 有线直连（免 Wi-Fi · 原画无损）'),
-                binInfo && binInfo.adbBundled ? h('span', { className: 'omf-chip ac' }, '内置 adb') : null
-              ),
-              h('div', { style: { display: 'flex', gap: 4 } },
-                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources() }, h(Icon, { name: 'refresh', size: 12 }), sourcesLoading ? '扫描中...' : '刷新'),
-                hasContent ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setShowPicker(false), style: { padding: '0 5px' } }, h(Icon, { name: 'close', size: 12 })) : null
-              )
+          // Optional 1-click reconnect bar ONLY for user's own previous selection (never forced!)
+          !hasContent && lastTargetMatched ? h('div', { className: 'omf-cast-reconnect' },
+            h('div', { style: { minWidth: 0 } },
+              h('div', { style: { fontSize: 11, color: 'var(--omf-dim)' } }, '上次使用'),
+              h('div', { style: { fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, lastTargetMatched.label)
             ),
-            usbDevices.length > 0
-              ? h('div', { className: 'omf-cap-list' },
-                  usbDevices.map(dev => h('div', { key: dev.key, style: { display: 'flex', flexDirection: 'column', gap: 6 } },
-                    renderSourceRow(dev),
-                    h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 2 } },
-                      h('button', {
-                        className: 'omf-btn omf-btn-sm',
-                        disabled: wirelessBusy,
-                        onClick: () => triggerWirelessAdb({ serial: dev.serial }),
-                        title: '自动开启平板无线调试并直连，成功后即可拔掉数据线在局域网无线直采',
-                      }, h(Icon, { name: 'wifi', size: 12 }), wirelessBusy ? '切换中...' : '转为局域网无线（可拔线）'),
-                      h('button', {
-                        className: 'omf-btn omf-btn-sm omf-btn-ghost',
-                        disabled: usbBusy,
-                        onClick: async () => {
-                          setUsbBusy(true); setUsbHint('');
-                          try { const res = await onUsbDirect(); if (res && !res.ok && res.error) setUsbHint(res.error); }
-                          finally { setUsbBusy(false); }
-                        },
-                      }, '打开 USB 内置手写纸')
-                    )
-                  ))
-                )
-              : h('div', { style: { padding: '14px 10px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 } },
-                  h('div', { style: { fontSize: 12.5, fontWeight: 500 } }, '暂未检测到 USB 数据线连接的安卓平板'),
-                  h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)' } }, '请插上数据线并确认平板已开启「USB 调试」且点击「允许调试」，然后点右上角「刷新」。如果使用 Wi-Fi 或 iPad，请切到上方「局域网」或「捕获窗口」。')
-                )
+            h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-cta',
+              disabled: capBusy,
+              onClick: () => startNativeCapture(lastTargetMatched),
+            }, '一键重连')
           ) : null,
 
-          // ===== TAB 2: 局域网无线连接 =====
-          !showGuide && connTab === 'lan' && (showPicker || !hasContent) ? h('div', { className: 'omf-cap-picker' },
-            h('div', { className: 'omf-cap-head' },
-              h('strong', { style: { fontSize: 12.5 } }, '局域网无线连接（无线 ADB 直采 / 扫码手写纸）'),
-              h('div', { style: { display: 'flex', gap: 4 } },
-                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources() }, h(Icon, { name: 'refresh', size: 12 }), '刷新'),
-                hasContent ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setShowPicker(false), style: { padding: '0 5px' } }, h(Icon, { name: 'close', size: 12 })) : null
+          // View A: Symmetric 2x2 Equal-Priority Grid (when no specific way is expanded)
+          !selectedWay ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } },
+              h('span', { style: { fontSize: 12, color: 'var(--omf-muted)' } }, '选择任意一种连接方式'),
+              h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources(null, false), style: { fontSize: 11.5 } },
+                h(Icon, { name: 'refresh', size: 12 }), sourcesLoading ? '检测中' : '重新检测'
               )
             ),
+            h('div', { className: 'omf-cast-grid' },
+              ways.map(w =>
+                h('button', {
+                  key: w.key,
+                  className: 'omf-cast-card',
+                  onClick: () => {
+                    setSelectedWay(w.key);
+                    if (w.key === 'lan' && !lanAdbDevices.length && isLanRunning) setShowQr(true);
+                  },
+                },
+                  h('div', { className: 'omf-cast-card-top' },
+                    h('span', { className: 'omf-cast-card-ic' }, h(Icon, { name: w.icon, size: 15 })),
+                    w.count ? h('span', { className: 'omf-chip ac', style: { fontSize: 10.5 } }, w.count) : null
+                  ),
+                  h('div', { style: { fontSize: 13, fontWeight: 600 } }, w.title),
+                  h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)', lineHeight: 1.45 } }, w.desc)
+                )
+              )
+            )
+          ) : null,
 
-            // 2A. Wireless ADB Direct Capture (Zero third-party projection app needed!)
-            h('div', { className: 'omf-cap-section-lbl' },
-              h('span', null, '方式 A · 安卓局域网无线原画直采（免数据线）'),
-              usbDevices.length > 0 ? h('button', {
-                className: 'omf-btn omf-btn-sm omf-btn-ghost',
-                style: { height: 22, padding: '0 6px', fontSize: 11, color: 'var(--omf-brand)' },
-                disabled: wirelessBusy,
-                onClick: () => triggerWirelessAdb({ serial: usbDevices[0].serial }),
-              }, wirelessBusy ? '转换中...' : '一键把已插 USB 转无线') : null
+          // View B: Focused Detail Panel for User's Chosen Way (with symmetric 4-way switcher bar)
+          selectedWay ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' } },
+              h('div', { className: 'omf-cast-tabs', role: 'tablist' },
+                ways.map(w =>
+                  h('button', {
+                    key: w.key,
+                    role: 'tab',
+                    'aria-selected': selectedWay === w.key,
+                    className: 'omf-cast-tab' + (selectedWay === w.key ? ' active' : ''),
+                    onClick: () => setSelectedWay(w.key),
+                  }, h(Icon, { name: w.icon, size: 12 }), h('span', null, w.title.replace('数据线', '').replace('无线', '').replace('电脑', '').trim()))
+                )
+              ),
+              h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setSelectedWay(null), style: { fontSize: 11.5 } }, '全部方式')
             ),
-            lanAdbDevices.length > 0 ? h('div', { className: 'omf-cap-list' }, lanAdbDevices.map(renderSourceRow)) : null,
-            h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
-              h('input', {
-                className: 'omf-input',
-                style: { flex: 1, height: 30, fontSize: 12 },
-                placeholder: '输入平板局域网 IP:端口（如 192.168.1.25:5555）',
-                value: wirelessAddr,
-                onChange: (e) => setWirelessAddr(e.target.value),
-                onKeyDown: (e) => { if (e.key === 'Enter' && wirelessAddr.trim()) triggerWirelessAdb({ mode: 'connect', address: wirelessAddr, pairAddress: pairAddr, pairCode }); },
-              }),
-              h('button', {
-                className: 'omf-btn omf-btn-sm omf-btn-brand',
-                disabled: wirelessBusy || !wirelessAddr.trim(),
-                onClick: () => triggerWirelessAdb({ mode: 'connect', address: wirelessAddr, pairAddress: pairAddr, pairCode }),
-              }, wirelessBusy ? '连接中...' : '直连')
-            ),
-            h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: 'var(--omf-dim)' } },
-              h('span', null, '安卓 11+ 可在平板「开发者选项 → 无线调试」查看 IP 与端口'),
-              h('button', {
-                className: 'omf-btn omf-btn-sm omf-btn-ghost',
-                style: { height: 20, padding: '0 5px', fontSize: 11 },
-                onClick: () => setShowPairFields(v => !v),
-              }, showPairFields ? '收起配对码' : '首次配对码')
-            ),
-            showPairFields ? h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 120px', gap: 6 } },
-              h('input', { className: 'omf-input', style: { height: 28, fontSize: 11.5 }, placeholder: '配对 IP:端口', value: pairAddr, onChange: e => setPairAddr(e.target.value) }),
-              h('input', { className: 'omf-input', style: { height: 28, fontSize: 11.5 }, placeholder: '6 位配对码', value: pairCode, onChange: e => setPairCode(e.target.value) })
+
+            // ---- Way 1: USB ----
+            selectedWay === 'usb' ? h('div', { className: 'omf-cap-picker' },
+              h('div', { className: 'omf-cap-head' },
+                h('strong', { style: { fontSize: 12.5 } }, 'USB 数据线连接'),
+                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources(null, false) }, h(Icon, { name: 'refresh', size: 12 }), '刷新')
+              ),
+              usbDevices.length > 0
+                ? h('div', { className: 'omf-cap-list' },
+                    usbDevices.map(dev => h('div', { key: dev.key, style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                      renderSourceRow(dev),
+                      h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+                        h('button', {
+                          className: 'omf-btn omf-btn-sm',
+                          disabled: usbBusy,
+                          onClick: async () => {
+                            setUsbBusy(true); setUsbHint('');
+                            try { const res = await onUsbDirect(); if (res && !res.ok && res.error) setUsbHint(res.error); }
+                            finally { setUsbBusy(false); }
+                          },
+                        }, '打开 USB 内置手写纸'),
+                        h('button', {
+                          className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                          disabled: wirelessBusy,
+                          onClick: () => triggerWirelessAdb({ serial: dev.serial }),
+                        }, h(Icon, { name: 'wifi', size: 12 }), wirelessBusy ? '切换中...' : '转为无线连接（可拔线）')
+                      )
+                    ))
+                  )
+                : h('div', { style: { padding: '14px 8px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 } },
+                    h('div', { style: { fontSize: 12.5, fontWeight: 500 } }, '等待数据线连接（自动检测中...）'),
+                    h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)', lineHeight: 1.55 } }, '插上数据线并在平板开启「USB 调试」后会自动出现在这里。')
+                  ),
+              binInfo && !binInfo.adbPath ? h('div', { style: { fontSize: 11.5, color: 'var(--omf-amber)', paddingTop: 4 } }, '未检测到 adb 工具，可将对应平台 adb 放入插件 bin/ 目录。') : null
             ) : null,
 
-            // 2B. Zero-App LAN QR Scratchpad (iPad / Android Universal)
-            h('div', { style: { borderTop: '1px solid var(--omf-border)', paddingTop: 8, marginTop: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
-              h('div', null,
-                h('div', { style: { fontSize: 12, fontWeight: 600 } }, '方式 B · 零 App 扫码手写纸（iPad / 安卓通用）'),
-                h('div', { style: { fontSize: 11, color: 'var(--omf-dim)' } }, '平板浏览器扫码即写，支持横线/方格/点阵纸与多页同步')
+            // ---- Way 2: LAN Wireless ----
+            selectedWay === 'lan' ? h('div', { className: 'omf-cap-picker' },
+              h('div', { className: 'omf-cap-head' },
+                h('strong', { style: { fontSize: 12.5 } }, '局域网无线连接'),
+                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources(null, false) }, h(Icon, { name: 'refresh', size: 12 }), '刷新')
               ),
-              h('button', {
-                className: 'omf-btn omf-btn-sm ' + (isLanRunning && showQr ? 'omf-btn-brand' : ''),
-                onClick: async () => {
-                  if (!isLanRunning) { await onStartLan(); setShowQr(true); }
-                  else setShowQr(q => !q);
-                },
-              }, h(Icon, { name: 'qr', size: 12 }), isLanRunning ? (showQr ? '收起码' : '显示码') : '生成二维码')
-            )
-          ) : null,
 
-          // ===== TAB 3: 捕获电脑投影窗口（已自动过滤无关程序！） =====
-          !showGuide && connTab === 'window' && (showPicker || !hasContent) ? h('div', { className: 'omf-cap-picker' },
-            h('div', { className: 'omf-cap-head' },
-              h('div', { style: { display: 'flex', alignItems: 'center', gap: 6 } },
-                h('strong', { style: { fontSize: 12.5 } }, '已识别投屏窗口与外接屏幕'),
-                h('span', { className: 'omf-chip code' }, '已滤无关程序')
-              ),
-              h('div', { style: { display: 'flex', gap: 4 } },
-                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources() }, h(Icon, { name: 'refresh', size: 12 }), sourcesLoading ? '扫描中...' : '刷新'),
-                hasContent ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setShowPicker(false), style: { padding: '0 5px' } }, h(Icon, { name: 'close', size: 12 })) : null
-              )
-            ),
-
-            recommendedWindows.length > 0
-              ? h('div', { className: 'omf-cap-list' }, recommendedWindows.map(renderSourceRow))
-              : h('div', { style: { padding: '12px 8px', textAlign: 'center', fontSize: 12, color: 'var(--omf-muted)' } },
-                  '暂未检测到常见投屏窗口（AirPlay / 随航 / 幕享 / 乐播 / 笔记 App / 外接扩展屏）。如果你用的软件不在默认列表，请点下方展开并搜索，选中一次后以后会自动记住置顶。'
-                ),
-
-            otherWindowsAll.length > 0 ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 } },
-              h('button', {
-                className: 'omf-cap-other-toggle',
-                onClick: () => setShowOtherWindows(v => !v),
-              },
-                h('span', null, (showOtherWindows ? '收起' : '展开') + '其他运行中桌面窗口（另有 ' + otherWindowsAll.length + ' 个，已默认折叠防干扰）'),
-                h(Icon, { name: 'chevron-down', size: 12 })
-              ),
-              showOtherWindows ? h('input', {
-                className: 'omf-input',
-                style: { height: 28, fontSize: 12, fontFamily: 'inherit' },
-                placeholder: '按软件名或窗口标题过滤...',
-                value: winQuery,
-                onChange: (e) => setWinQuery(e.target.value),
-              }) : null,
-              showOtherWindows ? h('div', { className: 'omf-cap-list', style: { maxHeight: 190 } },
-                filteredOtherWindows.length > 0
-                  ? filteredOtherWindows.map(renderSourceRow)
-                  : h('div', { style: { padding: 10, textAlign: 'center', fontSize: 11.5, color: 'var(--omf-dim)' } }, '无匹配窗口')
-              ) : null
-            ) : null
-          ) : null,
-
-          // Secondary LAN QR Card (inside 局域网 tab when user clicks 生成二维码)
-          !showGuide && isLanRunning && showQr && castStatus.url ? h('div', { className: 'omf-cast-qr-card' },
-            castStatus.qrSvg ? h('div', { className: 'omf-qr-box', dangerouslySetInnerHTML: { __html: castStatus.qrSvg } }) : null,
-            h('div', { style: { flex: 1, minWidth: 160, display: 'flex', flexDirection: 'column', gap: 6 } },
-              h('div', { style: { fontWeight: 600, fontSize: 13 } }, '平板扫码打开零 App 手写纸'),
-              (castStatus.allIps && castStatus.allIps.length > 1) ? h('div', { style: { display: 'flex', gap: 4, flexWrap: 'wrap' } },
-                castStatus.allIps.map(item =>
+              // 2A. Direct Wireless Tablet Mirroring
+              h('div', { className: 'omf-cap-section-lbl' },
+                h('span', null, '无线镜像平板屏幕'),
+                h('div', { style: { display: 'flex', gap: 4 } },
+                  usbDevices.length > 0 ? h('button', {
+                    className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                    style: { height: 22, padding: '0 6px', fontSize: 11 },
+                    disabled: wirelessBusy,
+                    onClick: () => triggerWirelessAdb({ serial: usbDevices[0].serial }),
+                  }, wirelessBusy ? '切换中...' : '从已插 USB 转无线') : null,
                   h('button', {
-                    key: item.ip,
-                    className: 'omf-btn omf-btn-sm ' + (item.ip === castStatus.ip ? 'omf-btn-brand' : ''),
-                    style: { height: 22, fontSize: 11, padding: '0 7px' },
-                    onClick: () => onSelectIp && onSelectIp(item.ip),
-                  }, (item.kind || 'LAN') + ' ' + item.ip)
+                    className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                    style: { height: 22, padding: '0 6px', fontSize: 11 },
+                    onClick: () => setShowLanIpBox(v => !v),
+                  }, showLanIpBox ? '收起手动连接' : '手动填地址')
                 )
-              ) : null,
-              h('div', { style: { fontFamily: 'var(--omf-mono)', fontSize: 11, color: 'var(--omf-brand)', wordBreak: 'break-all', padding: '5px 8px', borderRadius: 6, background: 'var(--omf-bg)', border: '1px solid var(--omf-border)' } }, castStatus.url),
-              h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
-                h('button', {
-                  className: 'omf-btn omf-btn-sm',
-                  onClick: async () => { try { await navigator.clipboard.writeText(castStatus.url); showToast('投屏地址已复制'); } catch {} },
-                }, h(Icon, { name: 'copy', size: 12 }), '复制地址'),
-                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onStopLan }, '停止服务')
-              )
-            )
-          ) : null,
+              ),
+              lanAdbDevices.length > 0
+                ? h('div', { className: 'omf-cap-list' }, lanAdbDevices.map(renderSourceRow))
+                : h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)', padding: '2px 2px 4px' } }, '暂未发现已配对无线设备，可点右上角「手动填地址」或插一次 USB 一键转无线。'),
 
-          // Live Aspect-Ratio-Exact Mirror Frame Preview (Hardware WebCodecs H.264 Canvas OR Non-Preemptive Image)
-          hasContent ? h('div', { className: 'omf-cast-frame-box' + (fitMode === 'width' ? ' fit-width' : '') },
+              (showLanIpBox || !lanAdbDevices.length) ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 } },
+                h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
+                  h('input', {
+                    className: 'omf-input',
+                    style: { flex: 1, height: 30, fontSize: 12 },
+                    placeholder: '平板局域网地址，如 192.168.1.25:5555',
+                    value: wirelessAddr,
+                    onChange: (e) => setWirelessAddr(e.target.value),
+                    onKeyDown: (e) => { if (e.key === 'Enter' && wirelessAddr.trim()) triggerWirelessAdb({ mode: 'connect', address: wirelessAddr, pairAddress: pairAddr, pairCode }); },
+                  }),
+                  h('button', {
+                    className: 'omf-btn omf-btn-sm omf-btn-brand',
+                    disabled: wirelessBusy || !wirelessAddr.trim(),
+                    onClick: () => triggerWirelessAdb({ mode: 'connect', address: wirelessAddr, pairAddress: pairAddr, pairCode }),
+                  }, wirelessBusy ? '连接中' : '连接')
+                ),
+                h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: 'var(--omf-dim)' } },
+                  h('span', null, '安卓 11+ 在「无线调试」中查看地址'),
+                  h('button', {
+                    className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                    style: { height: 20, padding: '0 5px', fontSize: 11 },
+                    onClick: () => setShowPairFields(v => !v),
+                  }, showPairFields ? '收起配对码' : '首次配对')
+                ),
+                showPairFields ? h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 116px', gap: 6 } },
+                  h('input', { className: 'omf-input', style: { height: 28, fontSize: 11.5 }, placeholder: '配对 IP:端口', value: pairAddr, onChange: e => setPairAddr(e.target.value) }),
+                  h('input', { className: 'omf-input', style: { height: 28, fontSize: 11.5 }, placeholder: '6 位配对码', value: pairCode, onChange: e => setPairCode(e.target.value) })
+                ) : null
+              ) : null,
+
+              // 2B. Universal Browser Scratchpad (QR Code)
+              h('div', { style: { borderTop: '1px solid var(--omf-border)', paddingTop: 10, marginTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+                h('div', null,
+                  h('div', { style: { fontSize: 12, fontWeight: 600 } }, '扫码使用内置手写纸（iPad / 安卓通用）'),
+                  h('div', { style: { fontSize: 11, color: 'var(--omf-dim)' } }, '免装 App，浏览器打开即写，实时同步多页草稿')
+                ),
+                h('button', {
+                  className: 'omf-btn omf-btn-sm ' + (isLanRunning && showQr ? 'omf-btn-brand' : ''),
+                  onClick: async () => {
+                    if (!isLanRunning) { await onStartLan(); setShowQr(true); }
+                    else setShowQr(q => !q);
+                  },
+                }, h(Icon, { name: 'qr', size: 12 }), isLanRunning ? (showQr ? '收起码' : '显示码') : '打开二维码')
+              ),
+
+              isLanRunning && showQr && castStatus.url ? h('div', { className: 'omf-cast-qr-card', style: { marginTop: 4 } },
+                castStatus.qrSvg ? h('div', { className: 'omf-qr-box', dangerouslySetInnerHTML: { __html: castStatus.qrSvg } }) : null,
+                h('div', { style: { flex: 1, minWidth: 150, display: 'flex', flexDirection: 'column', gap: 6 } },
+                  (castStatus.allIps && castStatus.allIps.length > 1) ? h('div', { style: { display: 'flex', gap: 4, flexWrap: 'wrap' } },
+                    castStatus.allIps.map(item =>
+                      h('button', {
+                        key: item.ip,
+                        className: 'omf-btn omf-btn-sm ' + (item.ip === castStatus.ip ? 'omf-btn-brand' : ''),
+                        style: { height: 22, fontSize: 11, padding: '0 7px' },
+                        onClick: () => onSelectIp && onSelectIp(item.ip),
+                      }, (item.kind || 'LAN') + ' ' + item.ip)
+                    )
+                  ) : null,
+                  h('div', { style: { fontFamily: 'var(--omf-mono)', fontSize: 11, color: 'var(--omf-brand)', wordBreak: 'break-all', padding: '5px 8px', borderRadius: 6, background: 'var(--omf-bg)', border: '1px solid var(--omf-border)' } }, castStatus.url),
+                  h('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+                    h('button', {
+                      className: 'omf-btn omf-btn-sm',
+                      onClick: async () => { try { await navigator.clipboard.writeText(castStatus.url); showToast('地址已复制'); } catch {} },
+                    }, h(Icon, { name: 'copy', size: 12 }), '复制地址'),
+                    h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onStopLan }, '关闭服务')
+                  )
+                )
+              ) : null
+            ) : null,
+
+            // ---- Way 3: Desktop Window / Screen Capture ----
+            selectedWay === 'window' ? h('div', { className: 'omf-cap-picker' },
+              h('div', { className: 'omf-cap-head' },
+                h('strong', { style: { fontSize: 12.5 } }, '捕获电脑投影窗口 / 外接屏'),
+                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', disabled: sourcesLoading, onClick: () => loadSources(null, false) }, h(Icon, { name: 'refresh', size: 12 }), '刷新')
+              ),
+              castWindows.length > 0
+                ? h('div', { className: 'omf-cap-list' }, castWindows.map(renderSourceRow))
+                : h('div', { style: { padding: '12px 8px', textAlign: 'center', fontSize: 12, color: 'var(--omf-dim)', lineHeight: 1.55 } },
+                    '暂未检测到投屏窗口或外接屏幕（打开 AirPlay / 随航 / 幕享 / 笔记 App 后会自动出现）。'
+                  ),
+              otherWindowsAll.length > 0 ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 } },
+                h('button', { className: 'omf-cap-other-toggle', onClick: () => setShowOtherWindows(v => !v) },
+                  h('span', null, (showOtherWindows ? '收起' : '展开') + '其他运行中窗口（' + otherWindowsAll.length + ' 个，选中一次后自动置顶）'),
+                  h(Icon, { name: 'chevron-down', size: 12 })
+                ),
+                showOtherWindows ? h('input', {
+                  className: 'omf-input',
+                  style: { height: 28, fontSize: 12, fontFamily: 'inherit' },
+                  placeholder: '搜索软件名或窗口标题...',
+                  value: winQuery,
+                  onChange: (e) => setWinQuery(e.target.value),
+                }) : null,
+                showOtherWindows ? h('div', { className: 'omf-cap-list', style: { maxHeight: 190 } },
+                  filteredOtherWindows.length > 0
+                    ? filteredOtherWindows.map(renderSourceRow)
+                    : h('div', { style: { padding: 10, textAlign: 'center', fontSize: 11.5, color: 'var(--omf-dim)' } }, '无匹配窗口')
+                ) : null
+              ) : null
+            ) : null,
+
+            // ---- Way 4: Upload / Paste Image ----
+            selectedWay === 'upload' ? h('div', {
+              className: 'omf-cap-picker',
+              style: { alignItems: 'center', justifyContent: 'center', padding: '24px 16px', gap: 10, textAlign: 'center', borderStyle: 'dashed' },
+            },
+              h('span', { className: 'omf-cast-card-ic', style: { width: 40, height: 40, borderRadius: 12 } }, h(Icon, { name: 'upload', size: 18 })),
+              h('div', { style: { fontSize: 13, fontWeight: 600 } }, '拖入图片、选文件，或直接 ' + pasteShortcut + ' 粘贴'),
+              h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)' } }, '适合手机拍照、截屏或已有手写题图直接交给 AI 批改'),
+              h('button', {
+                className: 'omf-btn omf-btn-sm omf-btn-cta',
+                onClick: () => fileInputRef.current && fileInputRef.current.click(),
+              }, h(Icon, { name: 'image', size: 13 }), '选择本地图片')
+            ) : null
+          ) : null
+        );
+      };
+
+      const activeRotationSwap = rotation === 90 || rotation === 270;
+      const mediaTransform = (pan.x || pan.y || zoom !== 1 || rotation)
+        ? ('translate(' + pan.x + 'px, ' + pan.y + 'px) scale(' + zoom + ') rotate(' + rotation + 'deg)')
+        : undefined;
+      const showLiveCanvas = isH264StreamMode && h264HasFrame && viewPage === 0;
+      const pageBadgeCount = Math.max(savedSnapCnt, (frameMeta && frameMeta.pageCount) || 0);
+      const showFilmstrip = hasContent && (savedSnapCnt > 0 || totalPages > 1);
+      const statusTooltip = isH264StreamMode && h264HasFrame
+        ? ('H.264 ' + h264Stats.mode + '解码' + (h264Stats.fps > 0 ? (' · ' + h264Stats.fps + ' fps') : ''))
+        : activeSourceTitle;
+
+      return h('div', {
+        className: 'omf-ide-right',
+        onPaste: handlePaste,
+        onDragEnter: (e) => {
+          if (e.dataTransfer && Array.from(e.dataTransfer.items || []).some(it => it.type && it.type.startsWith('image/'))) {
+            e.preventDefault();
+            e.stopPropagation();
+            setDragOver(true);
+          }
+        },
+        onDragOver: (e) => {
+          e.preventDefault();
+          if (e.dataTransfer && Array.from(e.dataTransfer.items || []).some(it => it.type && it.type.startsWith('image/'))) {
+            e.stopPropagation();
+          }
+          setDragOver(true);
+        },
+        onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false); },
+        onDrop: handleDrop,
+        tabIndex: 0,
+        style: { outline: 'none' },
+      },
+        h('input', {
+          ref: fileInputRef, type: 'file', accept: 'image/*', style: { display: 'none' },
+          onChange: (e) => { handleFileUpload(e.target.files && e.target.files[0]); e.target.value = ''; },
+        }),
+
+        // ===== Single Clean 42px Header (Zero stacked subbars!) =====
+        h('div', { className: 'omf-ide-bar' },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 } },
+            h('span', { className: 'omf-cast-dot' + (paused ? ' paused' : (hasContent ? ' live' : '')) }),
+            h('span', {
+              style: { fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+              title: statusTooltip,
+            }, activeSourceTitle),
+            naturalDim && hasContent ? h('span', {
+              style: { fontSize: 11, color: 'var(--omf-dim)', fontFamily: 'var(--omf-mono)', flexShrink: 0 },
+              title: statusTooltip,
+            }, naturalDim.w + '×' + naturalDim.h) : null
+          ),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 } },
+            !freeMode && onSetCastLeftPct ? h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-ghost',
+              onClick: () => onSetCastLeftPct(isCastWide ? 50 : 34),
+              title: isCastWide ? '恢复均分（也可拖拽中轴自由调宽）' : '加宽投屏区（也可拖拽中轴自由调宽）',
+              style: { fontSize: 11.5, padding: '0 6px' },
+            }, isCastWide ? '均分' : '加宽') : null,
+            hasContent ? h('button', {
+              className: 'omf-btn omf-btn-sm ' + (switcherOpen ? 'omf-btn-brand' : 'omf-btn-ghost'),
+              onClick: () => { setSwitcherOpen(v => !v); setShowHelp(false); },
+              title: '切换连接方式或断开',
+            }, h(Icon, { name: 'switch', size: 12 }), '切换') : h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-ghost',
+              onClick: () => setShowHelp(v => !v),
+              title: '使用说明',
+              style: { width: 26, padding: 0 },
+            }, h(Icon, { name: 'help', size: 13 })),
+            hasContent ? h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-cta',
+              disabled: grading,
+              onClick: handleGradeClick,
+              title: freeMode ? '直接读取平板画面上的题目与手写内容并交给 AI 批改（含所有已存页面）' : (questionType === 'step' ? '把当前画面与已存页面交给 AI 按步骤分批改' : '把演算草稿交给 AI 核对思路'),
+            }, h(Icon, { name: 'sparkles', size: 13 }), grading ? (freeMode ? '识别中...' : '判题中...') : (freeMode ? (pageBadgeCount > 1 ? ('AI 读图批改 (' + pageBadgeCount + '页)') : 'AI 读图批改') : (pageBadgeCount > 1 ? ('AI 判题 (' + pageBadgeCount + '页)') : 'AI 判题'))) : null,
+            !freeMode && onClose ? h('button', {
+              className: 'omf-btn omf-btn-sm omf-btn-ghost',
+              onClick: onClose,
+              title: '暂时收起面板（保持后台连接不断开，再次打开秒恢复）',
+              style: { width: 26, padding: 0 },
+            }, h(Icon, { name: 'close', size: 13 })) : null
+          )
+        ),
+
+        // ===== Main Stage =====
+        h('div', { className: 'omf-cast-stage' },
+          // Idle: Clean Equal-Priority 4-Way Hub
+          !hasContent ? renderWayChooser(false) : null,
+
+          // Live: Full-Bleed Interactive Viewport (~90% vertical area!)
+          hasContent ? h('div', {
+            className: 'omf-cast-viewport' + (fitMode === 'width' ? ' fit-width' : '') + (zoom > 1.01 ? (panning ? ' panning' : ' can-pan') : '') + (dragOver ? ' drag-over' : ''),
+            onWheel: onViewportWheel,
+            onMouseDown: onViewportMouseDown,
+            onDoubleClick: () => adjustZoom(zoom > 1.05 ? 1 : 1.75),
+          },
             isH264StreamMode ? h('canvas', {
               ref: videoCanvasRef,
               className: 'omf-cast-media',
               style: {
-                display: (h264HasFrame && viewPage === 0) ? 'block' : 'none',
+                display: showLiveCanvas ? 'block' : 'none',
                 aspectRatio: naturalDim ? (naturalDim.w + ' / ' + naturalDim.h) : undefined,
+                transform: mediaTransform,
+                maxWidth: activeRotationSwap ? '75%' : undefined,
+                maxHeight: activeRotationSwap ? '75%' : undefined,
               },
             }) : null,
-            (!isH264StreamMode || !h264HasFrame || viewPage > 0) ? (
+            !showLiveCanvas ? (
               frameMeta
                 ? h('img', {
                     className: 'omf-cast-media',
                     src: displayedSrc || (API_BASE + '/cast/frame?v=' + frameMeta.id + (viewPage > 0 ? ('&page=' + viewPage) : '')),
-                    alt: '实时投屏画面（原比例）',
+                    alt: '平板投屏画面',
+                    draggable: false,
+                    style: {
+                      transform: mediaTransform,
+                      maxWidth: activeRotationSwap ? '75%' : undefined,
+                      maxHeight: activeRotationSwap ? '75%' : undefined,
+                    },
                   })
-                : h('div', { style: { color: 'var(--omf-dim)', fontSize: 12.5, textAlign: 'center', padding: 12 } },
-                    (h264Status && h264Status.message) || '正在建立低延迟硬件视频通道...'
+                : h('div', { style: { color: 'var(--omf-dim)', fontSize: 12.5, textAlign: 'center', padding: 14 } },
+                    (h264Status && h264Status.message) || '正在接收平板画面...'
                   )
             ) : null,
-            isH264StreamMode && h264Status && h264Status.state === 'asleep'
-              ? h('div', { style: { position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', padding: '5px 11px', borderRadius: 99, background: 'rgba(20, 20, 24, 0.86)', border: '1px solid rgba(255,255,255,0.14)', color: '#f4f4f6', fontSize: 11.5, whiteSpace: 'nowrap' } },
-                  h264Status.message || '平板息屏中 · 点亮屏幕自动恢复实时流'
-                )
-              : null
+
+            // Subtle top status pill ONLY when paused or tablet asleep
+            (paused || (isH264StreamMode && h264Status && h264Status.state === 'asleep')) ? h('div', {
+              style: {
+                position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 14,
+                padding: '4px 11px', borderRadius: 99, background: 'rgba(20, 20, 24, 0.84)',
+                border: '1px solid rgba(255,255,255,0.14)', color: paused ? '#f7ad31' : '#f4f4f6',
+                fontSize: 11.5, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6,
+              },
+            },
+              paused ? '画面已定格 · 点击「继续」恢复实时' : (h264Status.message || '平板已息屏 · 点亮后自动恢复')
+            ) : null,
+
+            // Sleek Floating Glass Control Pill
+            h('div', { className: 'omf-cast-floatbar', onMouseDown: e => e.stopPropagation() },
+              isNativeRunning ? h('button', {
+                className: 'omf-cf-btn',
+                disabled: snapBusy,
+                onClick: saveCurrentPageSnapshot,
+                title: '保存当前页为多页草稿之一（AI 判题时将一并发送）',
+              }, h(Icon, { name: 'plus', size: 12 }), savedSnapCnt > 0 ? ('存页(' + savedSnapCnt + ')') : '存页') : null,
+              isNativeRunning ? h('button', {
+                className: 'omf-cf-btn' + (paused ? ' active' : ''),
+                onClick: () => setPaused(v => !v),
+                title: paused ? '恢复实时画面' : '定格当前画面方便对照看题',
+              }, h(Icon, { name: paused ? 'play' : 'pause', size: 12 }), paused ? '继续' : '定格') : null,
+              isNativeRunning ? h('span', { className: 'omf-cf-sep' }) : null,
+
+              h('button', {
+                className: 'omf-cf-btn',
+                onClick: () => setRotation(r => (r + 90) % 360),
+                title: '顺时针旋转 90°',
+              }, h(Icon, { name: 'rotate', size: 12 })),
+              h('button', {
+                className: 'omf-cf-btn',
+                disabled: zoom <= 1,
+                onClick: () => adjustZoom(zoom - 0.3),
+                title: '缩小',
+              }, h(Icon, { name: 'minus', size: 12 })),
+              h('button', {
+                className: 'omf-cf-btn' + (fitMode === 'width' || zoom > 1.01 ? ' active' : ''),
+                onClick: () => {
+                  if (zoom > 1.01) { resetViewTransform(); }
+                  else { setFitMode(m => m === 'contain' ? 'width' : 'contain'); }
+                },
+                title: zoom > 1.01 ? '点击复位 100% 适应窗口' : (fitMode === 'contain' ? '切换为适宽上下滚动' : '切换为完整适应窗口'),
+                style: { fontFamily: 'var(--omf-mono)', minWidth: 38, justifyContent: 'center' },
+              }, zoom > 1.01 ? (Math.round(zoom * 100) + '%') : (fitMode === 'width' ? '适宽' : '适应')),
+              h('button', {
+                className: 'omf-cf-btn',
+                disabled: zoom >= 3.2,
+                onClick: () => adjustZoom(zoom + 0.35),
+                title: '放大（也可双击画面或 ⌘+滚轮）',
+              }, h(Icon, { name: 'plus', size: 12 })),
+              h('button', {
+                className: 'omf-cf-btn',
+                onClick: () => setLightboxOpen(true),
+                title: '全屏大图查看',
+              }, h(Icon, { name: 'focus', size: 12 })),
+
+              isH264StreamMode && nativeCap && nativeCap.activeTarget ? h('span', { className: 'omf-cf-sep' }) : null,
+              isH264StreamMode && nativeCap && nativeCap.activeTarget ? [['native', '原画'], ['hd', '高清'], ['smooth', '流畅']].map(([qk, ql]) =>
+                h('button', {
+                  key: qk,
+                  className: 'omf-cf-btn' + (((nativeCap.h264Quality || h264Quality) === qk) ? ' active' : ''),
+                  style: { padding: '0 5px', fontSize: 11 },
+                  disabled: capBusy,
+                  onClick: () => startNativeCapture(nativeCap.activeTarget, qk),
+                }, ql)
+              ) : null,
+
+              h('span', { className: 'omf-cf-sep' }),
+              h('button', {
+                className: 'omf-cf-btn danger',
+                onClick: disconnectAll,
+                title: '断开投屏并清空',
+              }, h(Icon, { name: 'power', size: 12 }))
+            )
           ) : null,
 
-          // Footer meta bar: original aspect ratio + Fit Mode toggle + multi-page preview switcher
-          (frameMeta || (isH264StreamMode && h264HasFrame)) ? h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap', fontSize: 11.5, color: 'var(--omf-dim)', padding: '0 2px' } },
-            h('span', null,
-              (isH264StreamMode && h264HasFrame && viewPage === 0
-                ? ('H.264 ' + h264Stats.mode + '实时流' + (h264Stats.fps > 0 ? (' · ' + h264Stats.fps + ' fps') : ''))
-                : ({
-                    'window-capture': '窗口实时捕获',
-                    'adb-direct': '设备原画直采',
-                    'tablet-canvas': '平板手写纸',
-                    'tablet-upload': '平板截屏/拍照',
-                    'local-upload': '本地图片',
-                  }[(frameMeta && frameMeta.source) || 'adb-direct'] || (frameMeta && frameMeta.source) || '')) +
-              (naturalDim ? (' · ' + naturalDim.w + '×' + naturalDim.h + (naturalDim.h > naturalDim.w ? ' 竖屏' : ' 横屏')) : '') +
-              (totalPages > 1 ? (' · 共 ' + totalPages + ' 页') : '')
-            ),
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
-              isH264StreamMode && nativeCap && nativeCap.activeTarget ? h('div', { className: 'omf-cast-tabs', style: { padding: 1 } },
-                [['native', '原画'], ['hd', '高清'], ['smooth', '流畅']].map(([qk, ql]) =>
-                  h('button', {
-                    key: qk,
-                    className: 'omf-cast-tab' + (((nativeCap.h264Quality || h264Quality) === qk) ? ' active' : ''),
-                    style: { height: 20, padding: '0 6px', fontSize: 10.5 },
-                    disabled: capBusy,
-                    title: qk === 'native' ? '平板满分辨率原画（12–16 Mbps，文字笔迹最锐利）' : (qk === 'hd' ? '2K 高清（8–10 Mbps）' : '极速流畅（4–5 Mbps，弱网推荐）'),
-                    onClick: () => startNativeCapture(nativeCap.activeTarget, qk),
-                  }, ql)
-                )
-              ) : null,
-              h('button', {
-                className: 'omf-btn omf-btn-sm omf-btn-ghost',
-                style: { height: 22, padding: '0 6px', fontSize: 11 },
-                onClick: () => setFitMode(m => m === 'contain' ? 'width' : 'contain'),
-                title: fitMode === 'contain' ? '切换为按宽度撑满并允许上下滚动（适合竖屏长推导）' : '切换为完整适应窗口（保持原比例不裁切）',
-              }, fitMode === 'contain' ? '完整适应' : '适宽滚动'),
-              isH264StreamMode && h264HasFrame && viewPage > 0 ? h('button', {
-                className: 'omf-btn omf-btn-sm omf-btn-brand',
-                style: { height: 22, padding: '0 7px', fontSize: 11 },
-                onClick: () => setViewPage(0),
-              }, '实时') : null,
-              totalPages > 1 ? Array.from({ length: totalPages }, (_, pi) => {
-                const pNum = pi + 1;
-                const active = viewPage === pNum || (viewPage === 0 && !isH264StreamMode && pNum === totalPages);
-                return h('button', {
-                  key: pNum,
-                  className: 'omf-btn omf-btn-sm ' + (active ? 'omf-btn-brand' : ''),
-                  style: { height: 22, padding: '0 7px', fontSize: 11 },
-                  onClick: () => setViewPage(pNum),
-                }, 'P' + pNum);
-              }) : null,
-              h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onClearFrame }, h(Icon, { name: 'trash', size: 12 }), '清空')
+          // Visual Multi-Page Thumbnail Filmstrip (with 1-click preview & per-page delete!)
+          showFilmstrip ? h('div', { className: 'omf-cast-strip' },
+            isNativeRunning ? h('button', {
+              className: 'omf-strip-thumb' + (viewPage === 0 ? ' active' : ''),
+              onClick: () => setViewPage(0),
+              title: '返回实时画面',
+            }, '实时') : null,
+            Array.from({ length: totalPages }, (_, pi) => {
+              const pNum = pi + 1;
+              const isAct = viewPage === pNum || (!isNativeRunning && viewPage === 0 && pNum === totalPages);
+              return h('div', {
+                key: pNum,
+                className: 'omf-strip-thumb' + (isAct ? ' active' : ''),
+                onClick: () => setViewPage(pNum),
+                title: '查看第 ' + pNum + ' 页',
+              },
+                latestFrameId ? h('img', { src: API_BASE + '/cast/frame?v=' + latestFrameId + '&page=' + pNum, alt: 'P' + pNum }) : null,
+                h('span', { className: 'omf-strip-lbl' }, 'P' + pNum),
+                savedSnapCnt > 0 ? h('button', {
+                  className: 'omf-strip-del',
+                  onClick: (e) => deleteSavedPage(pNum, e),
+                  title: '删除第 ' + pNum + ' 页',
+                }, h(Icon, { name: 'close', size: 9 })) : null
+              );
+            }),
+            isNativeRunning ? h('button', {
+              className: 'omf-strip-thumb',
+              disabled: snapBusy,
+              onClick: saveCurrentPageSnapshot,
+              title: '将当前画面存为下一页',
+            }, h(Icon, { name: 'plus', size: 14 })) : null
+          ) : null,
+
+          // Clean Overlay Source Switcher Sheet (never squishes the live video!)
+          hasContent && switcherOpen ? h('div', { className: 'omf-cast-sheet' }, renderWayChooser(true)) : null,
+
+          // Brief Equal-Priority Help Overlay
+          showHelp ? h('div', { className: 'omf-cast-sheet' },
+            h('div', { className: 'omf-cast-hub-scroll' },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                h('strong', { style: { fontSize: 13.5 } }, '投屏使用提示'),
+                h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => setShowHelp(false), style: { width: 26, padding: 0 } }, h(Icon, { name: 'close', size: 13 }))
+              ),
+              h('div', { style: { fontSize: 12, color: 'var(--omf-muted)', lineHeight: 1.65, display: 'flex', flexDirection: 'column', gap: 8 } },
+                h('div', null, '• 四种方式完全同等地位，按你的设备自由选择：插线用「USB 数据线」，Wi-Fi 用「局域网无线」，iPad 随航/幕享/外接屏用「电脑窗口」，拍照截屏用「传图/粘贴」。'),
+                h('div', null, '• 点右上角 × 只会暂时收起面板，不会断开投屏；需要彻底断开点画面底部的电源按钮或「切换 → 断开当前」。'),
+                h('div', null, '• 画面支持双击放大、⌘/Ctrl+滚轮缩放、拖动平移、90° 旋转、定格暂停与全屏放大；多页推导可点「存页」，在底部缩略图条随时预览或删页。'),
+                binInfo ? h('div', { style: { fontSize: 11.5, color: 'var(--omf-dim)' } }, '本地组件状态：adb ' + (binInfo.adbPath ? (binInfo.adbBundled ? '内置已就绪' : '本机已就绪') : '未检测到')) : null
+              )
             )
           ) : null
-        )
+        ),
+
+        // ===== Full-Window Lightbox Modal (Live 60fps Canvas OR High-Res Image) =====
+        lightboxOpen ? h('div', {
+          className: 'omf-cast-lightbox',
+          onClick: () => setLightboxOpen(false),
+        },
+          h('div', {
+            style: { position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+            onClick: e => e.stopPropagation(),
+          },
+            showLiveCanvas
+              ? h('canvas', {
+                  ref: lightboxCanvasRef,
+                  className: 'omf-cast-lightbox-media',
+                  style: { transform: rotation ? ('rotate(' + rotation + 'deg)') : undefined },
+                })
+              : (frameMeta ? h('img', {
+                  className: 'omf-cast-lightbox-media',
+                  src: displayedSrc || (API_BASE + '/cast/frame?v=' + frameMeta.id + (viewPage > 0 ? ('&page=' + viewPage) : '')),
+                  alt: '全屏大图预览',
+                  style: { transform: rotation ? ('rotate(' + rotation + 'deg)') : undefined },
+                }) : null)
+          ),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 }, onClick: e => e.stopPropagation() },
+            h('button', { className: 'omf-btn omf-btn-sm', onClick: () => setRotation(r => (r + 90) % 360) }, h(Icon, { name: 'rotate', size: 12 }), '旋转 90°'),
+            isNativeRunning ? h('button', { className: 'omf-btn omf-btn-sm', onClick: () => setPaused(v => !v) }, h(Icon, { name: paused ? 'play' : 'pause', size: 12 }), paused ? '继续' : '定格') : null,
+            h('button', { className: 'omf-btn omf-btn-sm omf-btn-cta', disabled: grading, onClick: () => { setLightboxOpen(false); handleGradeClick(); } }, h(Icon, { name: 'sparkles', size: 12 }), freeMode ? 'AI 读图批改' : 'AI 判题'),
+            h('button', { className: 'omf-btn omf-btn-sm', onClick: () => setLightboxOpen(false) }, '关闭 (Esc)')
+          )
+        ) : null
       );
     }
 
-    // ===== Redesigned In-Page Right AI Tutor Sidebar (Clean Native DeepSeek / Cursor Style + Native Model Switcher & Approval Card) =====
-    function InPageAiDrawer({ aiState, attachContext, setAttachContext, contextSummary, quickChips, onSend, onCancel, onReset, onClose, onOpenMain, onSelectModel, onApproveTool }) {
+    // ===== Redesigned In-Page Right AI Tutor Sidebar (Clean Native DeepSeek / Cursor Style + Persistent History + AskUserQuestion + Approval) =====
+    function InPageAiDrawer({ aiState, freeTabletMode, attachContext, setAttachContext, contextSummary, quickChips, onSend, onCancel, onReset, onSwitchSession, onClose, onOpenMain, onSelectModel, onApproveTool, onAnswerQuestion, onDismissQuestion }) {
       const [draft, setDraft] = useState('');
+      const [histOpen, setHistOpen] = useState(false);
+      const [uqSelections, setUqSelections] = useState({});
+      const [uqCustom, setUqCustom] = useState({});
       const listRef = useRef(null);
       const hasMessages = aiState.messages.length > 0 || Boolean(aiState.streamingText || aiState.streamingReasoning || aiState.running);
       const models = Array.isArray(aiState.models) ? aiState.models : [];
@@ -4105,6 +4951,13 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const curModelKey = curModel ? (curModel.provider + '::' + curModel.model) : '';
       const curModelObj = models.find(m => (m.provider + '::' + m.model) === curModelKey) || models[0] || null;
       const pendingApproval = aiState.pendingApproval || null;
+      const pendingQuestion = aiState.pendingQuestion || null;
+      const recentSessions = Array.isArray(aiState.recentSessions) ? aiState.recentSessions : [];
+
+      useEffect(() => {
+        setUqSelections({});
+        setUqCustom({});
+      }, [pendingQuestion && pendingQuestion.key]);
 
       useEffect(() => {
         if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -4125,8 +4978,22 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         return s;
       };
 
+      const submitUserQuestion = () => {
+        if (!pendingQuestion || !onAnswerQuestion) return;
+        const answers = (pendingQuestion.questions || []).map(q => {
+          const picked = Array.isArray(uqSelections[q.id]) ? uqSelections[q.id] : [];
+          const custom = String(uqCustom[q.id] || '').trim();
+          return {
+            id: q.id,
+            selected: (!custom || q.multiSelect) ? picked : [],
+            ...(custom ? { custom } : {}),
+          };
+        });
+        onAnswerQuestion(answers);
+      };
+
       return h('aside', { className: 'omf-ai-drawer', 'aria-label': 'AI 助教右栏' },
-        // Minimalist 44px Header
+        // Minimalist 44px Header with Persistent Study Session History Switcher
         h('div', { className: 'omf-ai-head' },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 } },
             h('span', { className: 'omf-ai-status-dot' + (aiState.running ? ' busy' : '') }),
@@ -4134,7 +5001,32 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             aiState.running ? h('span', { style: { fontSize: 11.5, color: 'var(--omf-dim)' } }, '正在作答...') : null
           ),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 2 } },
-            h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onReset, title: '新建对话', style: { width: 26, padding: 0 } }, h(Icon, { name: 'plus', size: 13 })),
+            recentSessions.length > 0 && onSwitchSession ? h('div', { className: 'omf-hist-wrap' },
+              h('button', {
+                className: 'omf-btn omf-btn-sm ' + (histOpen ? 'omf-btn-brand' : 'omf-btn-ghost'),
+                onClick: () => setHistOpen(v => !v),
+                title: '切换历史刷题对话（与 DeepSeek Harness 持久化同步）',
+                style: { width: 26, padding: 0 },
+              }, h(Icon, { name: 'clock', size: 13 })),
+              histOpen ? h('div', { className: 'omf-hist-pop' },
+                h('div', { style: { fontSize: 11, fontWeight: 600, color: 'var(--omf-dim)', padding: '3px 8px 4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                  h('span', null, '最近刷题对话'),
+                  h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', style: { height: 20, padding: '0 6px', fontSize: 11 }, onClick: () => { setHistOpen(false); onReset(); } }, '+ 新建')
+                ),
+                recentSessions.map(s =>
+                  h('button', {
+                    key: s.sessionId,
+                    className: 'omf-hist-row' + (s.sessionId === aiState.sessionId ? ' active' : ''),
+                    onClick: () => { setHistOpen(false); onSwitchSession(s.sessionId); },
+                    title: s.title,
+                  },
+                    h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 } }, s.title),
+                    s.sessionId === aiState.sessionId ? h(Icon, { name: 'check', size: 11 }) : null
+                  )
+                )
+              ) : null
+            ) : null,
+            h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => { setHistOpen(false); onReset(); }, title: '新建对话', style: { width: 26, padding: 0 } }, h(Icon, { name: 'plus', size: 13 })),
             onOpenMain ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onOpenMain, title: '在 DeepSeek 主对话中打开', style: { width: 26, padding: 0 } }, h(Icon, { name: 'external', size: 13 })) : null,
             h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onClose, title: '收起侧栏', style: { width: 26, padding: 0 } }, h(Icon, { name: 'close', size: 13 }))
           )
@@ -4146,8 +5038,8 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             ? h('div', { className: 'omf-ai-empty' },
                 h('div', { className: 'omf-ai-empty-mark' }, h(Icon, { name: 'sparkles', size: 17 })),
                 h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-                  h('div', { style: { fontSize: 15, fontWeight: 600, color: 'var(--omf-text)', letterSpacing: '-0.01em' } }, '针对当前题，直接发问'),
-                  h('div', { style: { fontSize: 12.5, color: 'var(--omf-dim)', lineHeight: 1.55 } }, '已实时读取当前题干、代码判题或平板手写图，无需切换页面。')
+                  h('div', { style: { fontSize: 15, fontWeight: 600, color: 'var(--omf-text)', letterSpacing: '-0.01em' } }, freeTabletMode ? '针对平板画面，直接发问' : '针对当前题，直接发问'),
+                  h('div', { style: { fontSize: 12.5, color: 'var(--omf-dim)', lineHeight: 1.55 } }, freeTabletMode ? '无需加载题干，发送任何消息都会自动附上当前平板投屏画面（含已存多页），可直接批改、讲题、提取笔记或记入错题库。' : '已实时读取当前题干、代码判题或平板手写图，无需切换页面。')
                 ),
                 quickChips && quickChips.length ? h('div', { className: 'omf-ai-starters' },
                   quickChips.map((chip, ci) =>
@@ -4239,6 +5131,53 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           )
         ) : null,
 
+        // Native DSH AskUserQuestion Interactive Card (so DeepSeek can ask structured choices right inside AI Drawer!)
+        pendingQuestion && Array.isArray(pendingQuestion.questions) && pendingQuestion.questions.length ? h('div', { className: 'omf-uq-card' },
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 } },
+            h('span', { style: { fontSize: 12, fontWeight: 600, color: 'var(--omf-brand)', display: 'inline-flex', alignItems: 'center', gap: 5 } },
+              h(Icon, { name: 'sparkles', size: 12 }), 'DeepSeek 需要你确认'
+            ),
+            h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', style: { height: 22, padding: '0 6px', fontSize: 11 }, onClick: () => onDismissQuestion && onDismissQuestion() }, '跳过')
+          ),
+          pendingQuestion.questions.map(q => {
+            const picked = Array.isArray(uqSelections[q.id]) ? uqSelections[q.id] : [];
+            return h('div', { key: q.id, style: { display: 'flex', flexDirection: 'column', gap: 5 } },
+              h('div', { style: { fontSize: 12.5, fontWeight: 500, lineHeight: 1.45 } }, q.question || q.header || ''),
+              (q.options || []).map((opt, oi) => {
+                const isSel = picked.includes(opt.label);
+                return h('button', {
+                  key: oi,
+                  className: 'omf-uq-opt' + (isSel ? ' selected' : ''),
+                  onClick: () => {
+                    setUqSelections(prev => {
+                      const cur = Array.isArray(prev[q.id]) ? [...prev[q.id]] : [];
+                      if (q.multiSelect) {
+                        const p = cur.indexOf(opt.label);
+                        if (p >= 0) cur.splice(p, 1); else cur.push(opt.label);
+                        return { ...prev, [q.id]: cur };
+                      }
+                      return { ...prev, [q.id]: isSel ? [] : [opt.label] };
+                    });
+                  },
+                },
+                  h('span', { style: { fontWeight: 600 } }, opt.label),
+                  opt.description ? h('span', { style: { fontSize: 11, color: 'var(--omf-dim)' } }, opt.description) : null
+                );
+              }),
+              h('input', {
+                className: 'omf-input',
+                style: { height: 28, fontSize: 11.5, fontFamily: 'inherit' },
+                placeholder: '或输入其他补充说明...',
+                value: uqCustom[q.id] || '',
+                onChange: (e) => setUqCustom(prev => ({ ...prev, [q.id]: e.target.value })),
+              })
+            );
+          }),
+          h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 6 } },
+            h('button', { className: 'omf-btn omf-btn-sm omf-btn-cta', onClick: submitUserQuestion }, '确认回复')
+          )
+        ) : null,
+
         // Unified Floating Composer Dock (Cursor / Claude style with embedded @context pill & DSH native model switcher)
         h('div', { className: 'omf-ai-dock' },
           h('div', { className: 'omf-composer' },
@@ -4272,7 +5211,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
             h('textarea', {
               className: 'omf-ai-ta', rows: 2,
-              placeholder: '针对当前题提问，Enter 发送...',
+              placeholder: freeTabletMode ? '直接对平板画面提问（批改 / 讲解 / 整理笔记），Enter 发送...' : '针对当前题提问，Enter 发送...',
               value: draft,
               onChange: (e) => setDraft(e.target.value),
               onKeyDown: (e) => {
@@ -4311,8 +5250,15 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const [katexTick, setKatexTick] = useState(0);
       const [wsState, setWsState] = useState(null);
       const [loading, setLoading] = useState(true);
-      const [courseSlug, setCourseSlug] = useState('coa');
+      const [courseSlug, setCourseSlug] = useState(() => omfPrefs.get().activeCourseSlug || 'coa');
       const [tab, setTab] = useState('drill');
+
+      // Keep global activeCourseSlug in sync so DSH Main Chat highlight actions & File Context Menus target your active course!
+      useEffect(() => {
+        if (courseSlug && omfPrefs.get().activeCourseSlug !== courseSlug) {
+          omfPrefs.set({ activeCourseSlug: courseSlug });
+        }
+      }, [courseSlug]);
 
       // Reactive shared preferences (auto-hover sidebar + instant-grade default)
       const [prefs, setPrefs] = useState(() => omfPrefs.get());
@@ -4378,11 +5324,41 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const [castStatus, setCastStatus] = useState(null);
       const [castGrading, setCastGrading] = useState(false);
       const lastHandledGradeAt = useRef(0);
+      const liveCastCaptureRef = useRef(null);
 
-      // In-Page Right AI Drawer state
+      // In-Page Right AI Drawer state (tracks auto-open when entering/leaving 无题模式)
       const [aiOpen, setAiOpen] = useState(false);
+      const aiOpenRef = useRef(false);
+      aiOpenRef.current = aiOpen;
+      const aiAutoOpenedRef = useRef(false);
+      const prevTabRef = useRef('drill');
       const [attachContext, setAttachContext] = useState(true);
       const [aiState, setAiState] = useState({ messages: [], running: false, streamingText: '', streamingReasoning: '', streamingTools: [], error: null, sessionId: null, models: [], currentModel: null, pendingApproval: null });
+
+      // Auto-open AI Tutor when entering 无题模式, and auto-close when leaving it (unless user already opened AI manually)
+      useEffect(() => {
+        const prev = prevTabRef.current;
+        prevTabRef.current = tab;
+        if (prev !== 'tablet' && tab === 'tablet') {
+          if (!aiOpenRef.current) {
+            aiAutoOpenedRef.current = true;
+            setAiOpen(true);
+          } else {
+            aiAutoOpenedRef.current = false;
+          }
+        } else if (prev === 'tablet' && tab !== 'tablet') {
+          if (aiAutoOpenedRef.current) {
+            aiAutoOpenedRef.current = false;
+            setAiOpen(false);
+          }
+        }
+      }, [tab]);
+
+      // Seamlessly restore the last active persistent DSH study session when opening the AI Drawer!
+      useEffect(() => {
+        if (!aiOpen || !bridge.aiSession || typeof bridge.aiSession.restoreLastSession !== 'function') return;
+        bridge.aiSession.restoreLastSession();
+      }, [aiOpen, bridge.aiSession]);
 
       // Quiz state
       const [selectedQuizFile, setSelectedQuizFile] = useState('');
@@ -4419,7 +5395,10 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       // Listen for native DSH shortcut to toggle AI Tutor Drawer (Mod+Shift+L)
       useEffect(() => {
         if (!bridge.onToggleAiDrawer) return;
-        return bridge.onToggleAiDrawer(() => setAiOpen(o => !o));
+        return bridge.onToggleAiDrawer(() => {
+          aiAutoOpenedRef.current = false;
+          setAiOpen(o => !o);
+        });
       }, [bridge.onToggleAiDrawer]);
 
       // Sync default instant-grade preference when changed from DSH Settings
@@ -4466,6 +5445,12 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
               refreshState(ev.quizFile);
               setTab('drill');
               showToast('AI 已推送新题集：' + (ev.title || ev.quizFile) + (ev.questionCount ? ('（共 ' + ev.questionCount + ' 题）') : ''));
+            } else if (ev.kind === 'doc-updated') {
+              refreshState(selectedQuizFile);
+              showToast('AI 已实时刷新' + (ev.docKind === 'syllabus' ? '考点图谱' : '考前急救小抄'));
+            } else if (ev.kind === 'material-uploaded') {
+              refreshState(selectedQuizFile);
+              showToast('已导入课件：' + (ev.fileName || ''));
             } else {
               refreshState(selectedQuizFile);
               if (ev.kind === 'mistakes-updated' && !ev.auto) showToast('错题本已实时更新');
@@ -4669,27 +5654,44 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const activeHasSplit = activeIsCppSplit || activeIsCastSplit;
       const isRailPinned = prefs.sidebarMode === 'pinned' && !activeHasSplit;
 
-      // Sync active big question context to LAN Tablet Cast companion page
+      // Sync active question OR free tablet mode context to LAN Tablet Cast companion page
       useEffect(() => {
-        if (!activeQ) return;
-        if (!castSplitOpen && !(castStatus && castStatus.running)) return;
+        if (!castSplitOpen && tab !== 'tablet' && !(castStatus && castStatus.running)) return;
+        const payload = tab === 'tablet'
+          ? {
+              courseLabel: currentCourse ? currentCourse.label : courseSlug,
+              questionId: 'FREE',
+              topic: '无题模式（平板自带题目）',
+              promptPreview: '',
+            }
+          : (activeQ ? {
+              courseLabel: currentCourse ? currentCourse.label : courseSlug,
+              questionId: activeQ.id,
+              topic: activeQ.topic || '',
+              promptPreview: String(activeQ.prompt || '').replace(/\s+/g, ' ').slice(0, 120),
+            } : null);
+        if (!payload) return;
         fetch(API_BASE + '/cast/context', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            courseLabel: currentCourse ? currentCourse.label : courseSlug,
-            questionId: activeQ.id,
-            topic: activeQ.topic || '',
-            promptPreview: String(activeQ.prompt || '').replace(/\s+/g, ' ').slice(0, 120),
-          }),
+          body: JSON.stringify(payload),
         }).catch(() => {});
-      }, [activeQ && activeQ.id, castSplitOpen, castStatus && castStatus.running, currentCourse, courseSlug]);
+      }, [tab, activeQ && activeQ.id, castSplitOpen, castStatus && castStatus.running, currentCourse, courseSlug]);
 
       // Build Structured Current Page Context for In-Page AI Drawer
       const buildPageContext = useCallback(() => {
+        if (tab === 'tablet') {
+          const lines = ['[当前无题模式上下文]'];
+          if (currentCourse) {
+            lines.push('当前归属课程：' + currentCourse.label + '（目录 courses/' + currentCourse.slug + '，examFormat: ' + (currentCourse.examFormat || '卷面考试') + '）');
+          }
+          lines.push('当前模式：无题模式（无预设电脑题干）');
+          lines.push('说明：题目、手写过程、PDF 讲义或演算草稿全部位于用户附带的平板投屏画面中。请直接识别图片内容并按用户指令进行逐行批改、20 秒急救讲解、给思路提示、转 Markdown/LaTeX 笔记，或在用户要求收错题时直接调用 finals_record_mistake 工具写入上述课程错题本。');
+          return lines.join('\n');
+        }
         const lines = ['[当前刷题页面上下文]'];
         if (currentCourse) lines.push('当前课程：' + currentCourse.label + '（' + (currentCourse.examFormat || '卷面考试') + '）');
-        lines.push('当前视图：' + ({ drill: '刷题', learn: '速览', syllabus: '考点图谱', mistakes: '错题本', cheatsheet: '急救小抄' }[tab] || tab));
+        lines.push('当前视图：' + ({ drill: '刷题', tablet: '无题模式', learn: '速览', syllabus: '考点图谱', mistakes: '错题本', cheatsheet: '急救小抄' }[tab] || tab));
         if (activeQ) {
           lines.push('当前题目：' + activeQ.id + ' · ' + (activeQ.topic || '') + '（题型: ' + activeQ.type + '，分值: ' + (activeQ.points || 0) + '分）');
           lines.push('题干：\n' + String(activeQ.prompt || ''));
@@ -4724,13 +5726,18 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         return lines.join('\n');
       }, [currentCourse, tab, activeQ, activeA]);
 
+      const hasTabletLiveOrFrame = Boolean((castStatus && (castStatus.frame || (castStatus.nativeCapture && castStatus.nativeCapture.running))) || (liveCastCaptureRef.current && liveCastCaptureRef.current.hasContent));
+
       const contextSummary = useMemo(() => {
+        if (tab === 'tablet') {
+          return (currentCourse ? currentCourse.short : courseSlug) + ' · 无题模式' + (hasTabletLiveOrFrame ? '（自动附图）' : '（待连接）');
+        }
         if (!activeQ) return (currentCourse ? currentCourse.short : courseSlug) + ' · ' + tab;
         const extra = activeQ.type === 'code'
           ? (activeA && activeA.judgeRes ? '（含代码与判题）' : '（含代码）')
           : (activeQ.type !== 'code' && castStatus && castStatus.frame ? '（含平板投屏图）' : '');
         return activeQ.id + ' ' + (activeQ.topic || '') + extra;
-      }, [activeQ, activeA, castStatus, currentCourse, courseSlug, tab]);
+      }, [activeQ, activeA, castStatus, currentCourse, courseSlug, tab, hasTabletLiveOrFrame]);
 
       // Send message directly to In-Page AI Drawer (NEVER leaves the study panel!)
       const sendToInPageAi = useCallback(async (visiblePrompt, opts = {}) => {
@@ -4753,6 +5760,41 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           workspaceRoot: wsRoot,
         });
       }, [attachContext, buildPageContext, wsState, bridge.aiSession, currentCourse, courseSlug, showToast]);
+
+      // Deep-link subscriber: receives navigation intents from DSH Main Chat Tool Cards, Selection Actions, File Context Menus, Document Preview & Shortcuts!
+      const sendToInPageAiRef = useRef(sendToInPageAi);
+      sendToInPageAiRef.current = sendToInPageAi;
+      const refreshStateRef = useRef(refreshState);
+      refreshStateRef.current = refreshState;
+      useEffect(() => {
+        if (!bridge.studioNav || typeof bridge.studioNav.subscribe !== 'function') return;
+        const applyIntent = (intent) => {
+          if (!intent) return;
+          if (intent.courseSlug) setCourseSlug(intent.courseSlug);
+          if (intent.tab) setTab(intent.tab);
+          if (intent.quizFile) {
+            refreshStateRef.current(intent.quizFile);
+          } else if (intent.refresh) {
+            refreshStateRef.current();
+          }
+          if (intent.openAi) {
+            aiAutoOpenedRef.current = false;
+            setAiOpen(true);
+          }
+          if (intent.toast) showToast(intent.toast);
+          if (intent.aiPrompt) {
+            setTimeout(() => {
+              sendToInPageAiRef.current(intent.aiPrompt, {
+                forceContext: false,
+                title: intent.aiTitle || '刷题助教',
+              });
+            }, 80);
+          }
+        };
+        const pending = bridge.studioNav.consumePending ? bridge.studioNav.consumePending() : null;
+        if (pending) applyIntent(pending);
+        return bridge.studioNav.subscribe(applyIntent);
+      }, [bridge.studioNav, showToast]);
 
       // Tablet Cast Controls
       const fetchCastStatus = useCallback(async () => {
@@ -4820,23 +5862,24 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         const r = await fetch(API_BASE + '/cast/frame', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dataUrl, source: source || 'local', questionId: activeQ ? activeQ.id : null }),
+          body: JSON.stringify({ dataUrl, source: source || 'local', questionId: tab === 'tablet' ? 'FREE' : (activeQ ? activeQ.id : null) }),
         });
         if (!r.ok) throw new Error('上传画面失败');
         await fetchCastStatus();
-      }, [activeQ, fetchCastStatus]);
+      }, [tab, activeQ, fetchCastStatus]);
 
-      const gradeTabletWithAi = useCallback(async (overrideDataUrl) => {
-        if (!activeQ) return;
+      const gradeTabletWithAi = useCallback(async (overrideDataUrl, customPrompt, customTitle) => {
+        const isFreeMode = tab === 'tablet' || !activeQ;
         setCastGrading(true);
         try {
           const imageParts = [];
           const imageDataUrls = [];
           const savedPaths = [];
+          const namePrefix = isFreeMode ? 'tablet-free' : activeQ.id.toLowerCase();
           if (overrideDataUrl) {
             const m = String(overrideDataUrl).match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
             if (m) {
-              imageParts.push({ mediaType: m[1], data: m[2], name: activeQ.id.toLowerCase() + '-page-1.png' });
+              imageParts.push({ mediaType: m[1], data: m[2], name: namePrefix + '-page-1.png' });
               imageDataUrls.push(overrideDataUrl);
             }
           } else {
@@ -4853,31 +5896,69 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
               if (!pg || !pg.base64) return;
               const mt = pg.mediaType || 'image/png';
               const pNum = pg.pageNumber || (idx + 1);
-              imageParts.push({ mediaType: mt, data: pg.base64, name: activeQ.id.toLowerCase() + '-page-' + pNum + '.png' });
+              imageParts.push({ mediaType: mt, data: pg.base64, name: namePrefix + '-page-' + pNum + '.png' });
               imageDataUrls.push('data:' + mt + ';base64,' + pg.base64);
               if (pg.savedPath) savedPaths.push('第' + pNum + '页: ' + pg.savedPath);
             });
           }
           if (!imageParts.length) { showToast('未能提取平板图片'); return; }
           const pageHint = imageParts.length > 1 ? ('（共 ' + imageParts.length + ' 页，已按顺序全部附上）') : '';
-          const visiblePrompt = activeQ.type === 'step'
-            ? ('请逐行批改我平板上手写的这道大题（' + activeQ.id + ' ' + (activeQ.topic || '') + '）' + pageHint + '，对照评分细则给出每步得分、错因与订正提示。')
-            : ('请查看我平板上手写的演算草稿（' + activeQ.id + ' ' + (activeQ.topic || '') + '）' + pageHint + '，帮我核对推导过程、指出计算或思路问题，并对照题干给出最简订正提示。');
+          let visiblePrompt = customPrompt;
+          if (!visiblePrompt) {
+            if (isFreeMode) {
+              visiblePrompt = '请直接识别我平板画面上的题目与手写内容' + pageHint + '：如果有手写解答请逐行批改、指出具体错误步骤并给出最简订正；如果画面只有原题或讲义，请用 20 秒急救法讲透核心考点与破题第一步。';
+            } else if (activeQ.type === 'step') {
+              visiblePrompt = '请逐行批改我平板上手写的这道大题（' + activeQ.id + ' ' + (activeQ.topic || '') + '）' + pageHint + '，对照评分细则给出每步得分、错因与订正提示。';
+            } else {
+              visiblePrompt = '请查看我平板上手写的演算草稿（' + activeQ.id + ' ' + (activeQ.topic || '') + '）' + pageHint + '，帮我核对推导过程、指出计算或思路问题，并对照题干给出最简订正提示。';
+            }
+          }
           await sendToInPageAi(visiblePrompt, {
             forceContext: true,
-            extraContext: savedPaths.length ? ('[平板手写图全部页面本地备份]\n' + savedPaths.join('\n')) : '',
+            extraContext: savedPaths.length ? ('[平板投屏画面全部页面本地备份]\n' + savedPaths.join('\n')) : '',
             imageParts,
             imageDataUrls,
-            title: '平板判题：' + (activeQ.topic || activeQ.id),
+            title: customTitle || (isFreeMode ? ('平板读图：' + (currentCourse ? currentCourse.short : courseSlug)) : ('平板判题：' + (activeQ.topic || activeQ.id))),
           });
         } finally {
           setCastGrading(false);
         }
-      }, [activeQ, sendToInPageAi, showToast]);
+      }, [tab, activeQ, currentCourse, courseSlug, sendToInPageAi, showToast]);
+
+      // Free Tablet Mode helper: snaps latest live frame/pages before triggering any AI action!
+      const runFreeTabletAiAction = useCallback(async (prompt, title) => {
+        if (liveCastCaptureRef.current && typeof liveCastCaptureRef.current.prepareSnapshot === 'function') {
+          const snap = await liveCastCaptureRef.current.prepareSnapshot();
+          if (!snap.ready) {
+            showToast(snap.error || '请先在左侧连接平板画面或粘贴图片');
+            return;
+          }
+          await gradeTabletWithAi(snap.overrideDataUrl || null, prompt, title);
+          return;
+        }
+        await gradeTabletWithAi(null, prompt, title);
+      }, [gradeTabletWithAi, showToast]);
+
+      // Smart In-Page AI Drawer send handler: in Free Tablet Mode, ANY typed prompt automatically attaches the live tablet screen!
+      const handleDrawerSend = useCallback(async (text) => {
+        if (tab === 'tablet' && attachContext) {
+          if (liveCastCaptureRef.current && typeof liveCastCaptureRef.current.prepareSnapshot === 'function') {
+            const snap = await liveCastCaptureRef.current.prepareSnapshot();
+            if (snap.ready) {
+              await gradeTabletWithAi(snap.overrideDataUrl || null, text, '平板助教：' + (currentCourse ? currentCourse.short : courseSlug));
+              return;
+            }
+          } else if (castStatus && castStatus.frame) {
+            await gradeTabletWithAi(null, text, '平板助教：' + (currentCourse ? currentCourse.short : courseSlug));
+            return;
+          }
+        }
+        await sendToInPageAi(text);
+      }, [tab, attachContext, castStatus, currentCourse, courseSlug, gradeTabletWithAi, sendToInPageAi]);
 
       // Real-time Server-Sent Events (SSE) push stream from Host CastManager (0ms delay while writing!)
       useEffect(() => {
-        if (!castSplitOpen && !(castStatus && castStatus.running)) return;
+        if (!castSplitOpen && tab !== 'tablet' && !(castStatus && castStatus.running)) return;
         const handleGradeIfPending = (gradeAt) => {
           if (gradeAt && gradeAt > lastHandledGradeAt.current) {
             lastHandledGradeAt.current = gradeAt;
@@ -4920,7 +6001,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           window.removeEventListener('focus', pollOnce);
           document.removeEventListener('visibilitychange', onVis);
         };
-      }, [castSplitOpen, castStatus && castStatus.running, fetchCastStatus, gradeTabletWithAi, showToast]);
+      }, [castSplitOpen, tab, castStatus && castStatus.running, fetchCastStatus, gradeTabletWithAi, showToast]);
 
       // Keyboard navigation
       useEffect(() => {
@@ -5115,6 +6196,52 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
       // Contextual Quick Chips inside Right AI Drawer
       const drawerQuickChips = useMemo(() => {
+        if (tab === 'tablet') {
+          const cShort = currentCourse ? currentCourse.short : courseSlug;
+          return [
+            {
+              label: '读图批改',
+              fullLabel: '识别平板上的题目与手写过程并逐行批改',
+              accent: true,
+              onClick: () => runFreeTabletAiAction(
+                '请识别我平板画面上的题目与手写解答，逐行批改：标出对错步骤、指出具体错因，并给出最简订正与防坑口诀。',
+                '平板批改：' + cShort
+              ),
+            },
+            {
+              label: '讲透这题',
+              fullLabel: '直接识别平板原题，用 20 秒急救法讲透',
+              onClick: () => runFreeTabletAiAction(
+                '请识别我平板画面上的题目，用 20 秒急救法从底层知识点讲透解题路径、关键公式与考场防坑口诀。',
+                '平板精讲：' + cShort
+              ),
+            },
+            {
+              label: '只给思路',
+              fullLabel: '先不剧透答案，只给第一步破题思路',
+              onClick: () => runFreeTabletAiAction(
+                '请识别我平板画面上的题目，不要直接给最终答案，只给我第一步切入思路和一个关键提示。',
+                '平板思路：' + cShort
+              ),
+            },
+            {
+              label: '转 LaTeX 笔记',
+              fullLabel: '把平板公式/板书整理为 Markdown + LaTeX 笔记',
+              onClick: () => runFreeTabletAiAction(
+                '请识别我平板画面上的公式、推导或笔记内容，整理为排版清晰、公式标准的 Markdown + LaTeX 复习笔记（保留关键结论与易错点）。',
+                '平板转笔记：' + cShort
+              ),
+            },
+            {
+              label: '收进错题本',
+              fullLabel: '识别错题并直接写入当前科目错题库',
+              onClick: () => runFreeTabletAiAction(
+                '请识别我平板画面上的这道错题（含题干要点、我的错误步骤与正确解法、防坑口诀），并直接调用 `finals_record_mistake` 工具写入课程 `' + courseSlug + '` 的错题本。',
+                '平板收错题：' + cShort
+              ),
+            },
+          ];
+        }
         if (!activeQ) return [];
         const chips = [];
         if (activeQ.type !== 'code' && castStatus && castStatus.frame) {
@@ -5127,7 +6254,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         chips.push({ label: '给思路', fullLabel: '只给第一步思路，先不要剧透答案', onClick: () => sendToInPageAi('不要直接给最终答案，请只给我第一步切入思路和一个关键提示。') });
         chips.push({ label: '出变式', fullLabel: '出一道同考点微调变式题考考我', onClick: () => sendToInPageAi('请针对当前题目考点，立刻出一道微调数字或条件的变式验证题（先别公布答案，等我回复）。') });
         return chips;
-      }, [activeQ, castStatus, gradeTabletWithAi, sendToInPageAi]);
+      }, [tab, currentCourse, courseSlug, activeQ, castStatus, gradeTabletWithAi, runFreeTabletAiAction, sendToInPageAi]);
 
       function renderEmergencyBlock(q, a) {
         const em = q.emergency || {};
@@ -5684,6 +6811,29 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         );
       }
 
+      // ===== Standalone Question-Free Tablet Cast Tab =====
+      function renderTabletTab() {
+        return h('div', { className: 'omf-free-cast-shell' },
+          h(TabletCastWorkbench, {
+            castStatus,
+            questionId: 'FREE',
+            questionType: 'free',
+            freeMode: true,
+            liveCaptureRef: liveCastCaptureRef,
+            platform: wsState && wsState.platform,
+            onStartLan: startLanCast,
+            onStopLan: stopLanCast,
+            onUsbDirect: setupUsbDirect,
+            onSelectIp: selectCastIp,
+            onClearFrame: clearCastFrame,
+            onPushLocalDataUrl: pushLocalCastDataUrl,
+            onGradeWithAi: (overrideDataUrl) => gradeTabletWithAi(overrideDataUrl),
+            showToast,
+            grading: castGrading,
+          })
+        );
+      }
+
       // ===== Learn Tab =====
       function renderLearnTab() {
         const csList = (quizData && Array.isArray(quizData.cheatsheet)) ? quizData.cheatsheet : [];
@@ -5878,12 +7028,14 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
       const onRootDragEnter = (e) => {
         if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        if (tab === 'tablet' && Array.from(e.dataTransfer.items || []).some(it => it.type && it.type.startsWith('image/'))) return;
         e.preventDefault();
         dragDepthRef.current += 1;
         setDropActive(true);
       };
       const onRootDragOver = (e) => {
         if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+        if (tab === 'tablet' && Array.from(e.dataTransfer.items || []).some(it => it.type && it.type.startsWith('image/'))) return;
         e.preventDefault();
       };
       const onRootDragLeave = (e) => {
@@ -5893,6 +7045,11 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       };
       const onRootDrop = (e) => {
         if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+        if (tab === 'tablet' && Array.from(e.dataTransfer.files).every(f => f.type && f.type.startsWith('image/'))) {
+          dragDepthRef.current = 0;
+          setDropActive(false);
+          return;
+        }
         e.preventDefault();
         dragDepthRef.current = 0;
         setDropActive(false);
@@ -5938,12 +7095,18 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             h('div', { className: 'omf-seg' },
               [
                 ['drill', '刷题'],
+                ['tablet', '无题'],
                 ['learn', '速览'],
                 ['syllabus', '考点'],
                 ['mistakes', '错题' + (currentCourse && currentCourse.mistakeCounts.total ? ' ' + currentCourse.mistakeCounts.total : '')],
                 ['cheatsheet', '小抄'],
               ].map(([tk, tl]) =>
-                h('button', { key: tk, className: 'omf-seg-btn' + (tab === tk ? ' active' : ''), onClick: () => setTab(tk) }, tl)
+                h('button', {
+                  key: tk,
+                  className: 'omf-seg-btn' + (tab === tk ? ' active' : ''),
+                  onClick: () => setTab(tk),
+                  title: tk === 'tablet' ? '无题模式：无需预设题目，直接投屏平板上的 PDF/手写题让 AI 批改或互动' : undefined,
+                }, tl, tk === 'tablet' && hasTabletLiveOrFrame ? h('span', { className: 'omf-tab-live-dot' }) : null)
               )
             )
           ),
@@ -5961,7 +7124,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             bridge.toggleSidebar ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: bridge.toggleSidebar, title: '折叠左侧栏进入全屏专注' }, h(Icon, { name: 'focus', size: 13 })) : null,
             h('button', {
               className: 'omf-btn omf-btn-sm ' + (aiOpen ? 'omf-btn-brand' : ''),
-              onClick: () => setAiOpen(o => !o),
+              onClick: () => { aiAutoOpenedRef.current = false; setAiOpen(o => !o); },
               title: '展开/收起页内 AI 助教右栏（自动读取当前页面内容）',
             }, h(Icon, { name: 'chat', size: 13 }), 'AI 助教')
           )
@@ -5973,6 +7136,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             loading && !wsState
               ? h('div', { style: { margin: 'auto', color: 'var(--omf-dim)', fontSize: 13 } }, '加载复习工作区...')
               : tab === 'drill' ? renderDrillTab()
+              : tab === 'tablet' ? renderTabletTab()
               : tab === 'learn' ? renderLearnTab()
               : tab === 'syllabus' ? renderSyllabusTab()
               : tab === 'mistakes' ? renderDocTab('mistakes')
@@ -5981,13 +7145,21 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
           aiOpen ? h(InPageAiDrawer, {
             aiState,
+            freeTabletMode: tab === 'tablet',
             attachContext, setAttachContext,
             contextSummary,
             quickChips: drawerQuickChips,
-            onSend: (text) => sendToInPageAi(text),
+            onSend: handleDrawerSend,
             onCancel: () => bridge.aiSession && bridge.aiSession.cancel && bridge.aiSession.cancel(),
             onReset: () => { if (bridge.aiSession && bridge.aiSession.reset) bridge.aiSession.reset(); showToast('已开启新的页内助教对话'); },
-            onClose: () => setAiOpen(false),
+            onSwitchSession: (sid) => {
+              if (bridge.aiSession && bridge.aiSession.openSession) {
+                bridge.aiSession.openSession(sid).then(ok => {
+                  if (ok) showToast('已切换历史刷题对话');
+                });
+              }
+            },
+            onClose: () => { aiAutoOpenedRef.current = false; setAiOpen(false); },
             onOpenMain: bridge.openConversation ? () => bridge.openConversation(aiState.sessionId) : null,
             onSelectModel: (sel) => {
               if (bridge.aiSession && bridge.aiSession.selectModel) {
@@ -5999,6 +7171,16 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             onApproveTool: (outcome) => {
               if (bridge.aiSession && bridge.aiSession.answerApproval) {
                 bridge.aiSession.answerApproval(outcome);
+              }
+            },
+            onAnswerQuestion: (answers) => {
+              if (bridge.aiSession && bridge.aiSession.answerQuestion) {
+                bridge.aiSession.answerQuestion(answers);
+              }
+            },
+            onDismissQuestion: () => {
+              if (bridge.aiSession && bridge.aiSession.dismissQuestion) {
+                bridge.aiSession.dismissQuestion();
               }
             },
           }) : null
@@ -6049,7 +7231,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
       const notify = () => { listeners.forEach(fn => { try { fn(); } catch {} }); };
 
-      // Observe global DSH catalog & pending tool approvals
+      // Observe global DSH catalog, pending tool approvals/questions & session list for history switcher
       const attachGlobalObservers = () => {
         globalUnsubs.forEach(fn => { try { fn(); } catch {} });
         globalUnsubs = [];
@@ -6066,8 +7248,71 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             globalUnsubs.push(uiSession.pendingInteractions.subscribe(notify));
           }
         } catch {}
+        try {
+          const sessions = ctx.get('sessions');
+          if (sessions && sessions.list && typeof sessions.list.subscribe === 'function') {
+            globalUnsubs.push(sessions.list.subscribe(notify));
+          }
+        } catch {}
       };
       attachGlobalObservers();
+
+      function loadSavedSessionsMeta() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null');
+          if (raw && typeof raw === 'object') {
+            return {
+              lastSessionId: typeof raw.lastSessionId === 'string' ? raw.lastSessionId : null,
+              ids: Array.isArray(raw.ids) ? raw.ids.filter(x => typeof x === 'string') : [],
+            };
+          }
+        } catch {}
+        return { lastSessionId: null, ids: [] };
+      }
+
+      function saveSessionMeta(sessionId, clearLast) {
+        const cur = loadSavedSessionsMeta();
+        if (clearLast) {
+          cur.lastSessionId = null;
+        } else if (sessionId) {
+          cur.lastSessionId = sessionId;
+          cur.ids = [sessionId, ...cur.ids.filter(x => x !== sessionId)].slice(0, 16);
+        }
+        try { localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(cur)); } catch {}
+      }
+
+      function readRecentStudySessions() {
+        try {
+          const sessions = ctx.get('sessions');
+          const snap = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function'
+            ? sessions.list.getSnapshot()
+            : null;
+          if (!snap) return [];
+          const rawList = Array.isArray(snap.items)
+            ? snap.items
+            : (snap.byId && typeof snap.byId === 'object' ? Object.values(snap.byId) : []);
+          const saved = loadSavedSessionsMeta();
+          const savedSet = new Set(saved.ids);
+          const studyRe = /^(刷题|平板|无题|精讲|代码审查|卷面|生成刷题|错题|划词|AI\s*助教)/;
+          const out = [];
+          for (const item of rawList) {
+            if (!item || item.removed || item.archived) continue;
+            const sid = item.sessionId || item.id;
+            if (!sid) continue;
+            const title = String(item.displayTitle || item.title || '').trim();
+            if (!savedSet.has(sid) && !studyRe.test(title)) continue;
+            out.push({
+              sessionId: sid,
+              title: title || ('刷题对话 ' + String(sid).slice(0, 6)),
+              updatedAt: Number(item.updatedAt || item.createdAt || 0),
+            });
+          }
+          out.sort((a, b) => b.updatedAt - a.updatedAt);
+          return out.slice(0, 12);
+        } catch {
+          return [];
+        }
+      }
 
       function flattenCatalogModels(groups) {
         const out = [];
@@ -6115,15 +7360,28 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         return { models: [], currentModel: preferredModel || null };
       }
 
-      function readPendingApproval(sessionId) {
+      function readPendingInteraction(sessionId) {
         if (!sessionId) return null;
         try {
           const uiSession = ctx.get('uiSession');
           const snap = uiSession && uiSession.pendingInteractions && uiSession.pendingInteractions.getSnapshot();
           if (!snap) return null;
-          const item = typeof snap.get === 'function' ? snap.get(sessionId) : snap[sessionId];
-          if (item && item.kind === 'approval' && item.answerable) return item;
+          return typeof snap.get === 'function' ? snap.get(sessionId) : snap[sessionId];
         } catch {}
+        return null;
+      }
+
+      function readPendingApproval(sessionId) {
+        const item = readPendingInteraction(sessionId);
+        if (item && item.kind === 'approval' && item.answerable) return item;
+        return null;
+      }
+
+      function readPendingQuestion(sessionId) {
+        const item = readPendingInteraction(sessionId);
+        if (item && (item.kind === 'question' || item.kind === 'plan-review') && Array.isArray(item.questions) && item.questions.length) {
+          return item;
+        }
         return null;
       }
 
@@ -6241,17 +7499,74 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
         const modelState = readModelState();
         const pendingApproval = readPendingApproval(sessionId);
+        const pendingQuestion = readPendingQuestion(sessionId);
+        const recentSessions = readRecentStudySessions();
         return {
           messages, running, streamingText, streamingReasoning, streamingTools, error, sessionId,
           models: modelState.models,
           currentModel: modelState.currentModel,
+          recentSessions,
           pendingApproval: pendingApproval ? {
             key: pendingApproval.key,
             toolName: pendingApproval.toolName,
             reason: pendingApproval.reason,
             displayReason: pendingApproval.displayReason,
           } : null,
+          pendingQuestion: pendingQuestion ? {
+            key: pendingQuestion.key,
+            kind: pendingQuestion.kind,
+            questions: pendingQuestion.questions,
+          } : null,
         };
+      }
+
+      let restoredOnce = false;
+      let restoreBusy = false;
+
+      async function bindExistingSession(sessionId) {
+        const sessions = ctx.get('sessions');
+        if (!sessions || typeof sessions.retain !== 'function' || !sessionId) return false;
+        if (binding && binding.sessionId === sessionId) return true;
+        unsubs.forEach(fn => { try { fn(); } catch {} });
+        unsubs = [];
+        if (modelDirUnsub) { try { modelDirUnsub(); } catch {} modelDirUnsub = null; }
+        modelDirectory = null;
+        if (ref) { try { ref.release(); } catch {} ref = null; }
+        binding = null;
+        localEchoes = [];
+        lastLocalError = null;
+        try {
+          ref = sessions.retain(sessionId, { source: 'oh-my-finals', connection: true });
+          binding = await ref.ready;
+          attachSessionModelDirectory(sessionId);
+          unsubs = [
+            binding.session.subscribe(notify),
+            binding.eventSource.subscribe(notify),
+          ];
+          saveSessionMeta(sessionId, false);
+          notify();
+          return true;
+        } catch {
+          if (ref) { try { ref.release(); } catch {} ref = null; }
+          binding = null;
+          notify();
+          return false;
+        }
+      }
+
+      async function restoreLastSession() {
+        if (restoredOnce || restoreBusy || binding) return false;
+        restoredOnce = true;
+        const saved = loadSavedSessionsMeta();
+        if (!saved.lastSessionId) return false;
+        const list = readRecentStudySessions();
+        if (list.length > 0 && !list.some(s => s.sessionId === saved.lastSessionId)) {
+          saveSessionMeta(null, true);
+          return false;
+        }
+        restoreBusy = true;
+        try { return await bindExistingSession(saved.lastSessionId); }
+        finally { restoreBusy = false; }
       }
 
       async function ensureSession(workspaceRoot) {
@@ -6282,6 +7597,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
         ref = sessions.retain(sessionId, { source: 'oh-my-finals', connection: true });
         binding = await ref.ready;
+        saveSessionMeta(sessionId, false);
         attachSessionModelDirectory(sessionId);
         if (preferredModel && modelDirectory && typeof modelDirectory.select === 'function') {
           modelDirectory.select(preferredModel).catch(() => {});
@@ -6296,6 +7612,8 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       }
 
       function reset() {
+        restoredOnce = true;
+        saveSessionMeta(null, true);
         unsubs.forEach(fn => { try { fn(); } catch {} });
         unsubs = [];
         if (modelDirUnsub) { try { modelDirUnsub(); } catch {} modelDirUnsub = null; }
@@ -6332,8 +7650,31 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         }
       }
 
+      async function answerQuestion(answers) {
+        const sid = binding ? binding.sessionId : null;
+        const pending = readPendingQuestion(sid);
+        if (pending && typeof pending.answer === 'function') {
+          try { await pending.answer({ answers }); } catch {}
+          notify();
+        }
+      }
+
+      async function dismissQuestion() {
+        const sid = binding ? binding.sessionId : null;
+        const pending = readPendingQuestion(sid);
+        if (pending && typeof pending.dismiss === 'function') {
+          try { await pending.dismiss(); } catch {}
+          notify();
+        }
+      }
+
       function dispose() {
-        reset();
+        unsubs.forEach(fn => { try { fn(); } catch {} });
+        unsubs = [];
+        if (modelDirUnsub) { try { modelDirUnsub(); } catch {} modelDirUnsub = null; }
+        modelDirectory = null;
+        if (ref) { try { ref.release(); } catch {} ref = null; }
+        binding = null;
         globalUnsubs.forEach(fn => { try { fn(); } catch {} });
         globalUnsubs = [];
       }
@@ -6385,8 +7726,12 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         send,
         cancel,
         reset,
+        openSession: bindExistingSession,
+        restoreLastSession,
         selectModel,
         answerApproval,
+        answerQuestion,
+        dismissQuestion,
         dispose,
       };
     }
@@ -6473,11 +7818,22 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
       const isHoverMode = prefs.sidebarMode !== 'pinned';
       const isInstant = prefs.instantGradeDefault !== false;
+      const isAutoOpen = prefs.autoOpenOnLaunch !== false;
       const courses = (ws && Array.isArray(ws.courses)) ? ws.courses : [];
       const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || '');
 
       return h('div', { className: 'omf-set-sec' },
         h('div', { className: 'omf-set-card' },
+          h('div', { className: 'omf-set-row' },
+            h('div', null,
+              h('div', { className: 'omf-set-title' }, '启动 DeepSeek Harness 时自动进入「刷题」'),
+              h('div', { className: 'omf-set-desc' }, '关闭后启动默认停留在主对话首页，随时按 ' + (isMac ? '⌘⇧F' : 'Ctrl+Shift+F') + ' 或点左侧图标进入')
+            ),
+            h('button', {
+              className: 'omf-switch-btn' + (isAutoOpen ? ' on' : ''),
+              onClick: () => omfPrefs.set({ autoOpenOnLaunch: !isAutoOpen }),
+            }, h('span', { className: 'omf-switch-track' }, h('span', { className: 'omf-switch-thumb' })))
+          ),
           h('div', { className: 'omf-set-row' },
             h('div', null,
               h('div', { className: 'omf-set-title' }, '左侧题目栏鼠标悬停自动展开'),
@@ -6527,8 +7883,8 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
               h('strong', { style: { color: ws && ws.adbAvailable ? '#4ed17e' : '#9ea3ad' } }, ws && ws.adbAvailable ? '可用' : '未安装（可用扫码）')
             ),
             h('div', { className: 'omf-set-pill' },
-              h('span', { style: { color: 'var(--dsw-alias-label-secondary, #9ea3ad)' } }, '原生斜杠与快捷键'),
-              h('strong', null, '/finals · ' + (isMac ? '⌘⇧F' : 'Ctrl+Shift+F'))
+              h('span', { style: { color: 'var(--dsw-alias-label-secondary, #9ea3ad)' } }, '原生斜杠与全局快捷键'),
+              h('strong', null, '/finals · ' + (isMac ? '⌘⇧F / ⌘⇧U / ⌘⇧L' : 'Ctrl+Shift+F / U / L'))
             )
           ),
           courses.length > 0 ? h('div', { className: 'omf-set-grid' },
@@ -6552,6 +7908,305 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       );
     }
 
+    // ===== Native DSH Tool Call Cards (tool.call.toolview inside Main Chat & Sidechat!) =====
+    function parseToolResultJson(block) {
+      if (!block || !('kind' in block) || block.isError) return null;
+      const content = Array.isArray(block.content) ? block.content : [];
+      const raw = content.map(c => (c && c.type === 'text' ? c.text : '')).join('\n').trim();
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch { return null; }
+    }
+
+    function readToolArgs(block) {
+      if (!block) return {};
+      if (block.args && typeof block.args === 'object') return block.args;
+      const raw = (block.call && block.call.argsRaw) || block.argsRaw || '';
+      if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+        try { return JSON.parse(raw); } catch {}
+      }
+      return {};
+    }
+
+    function FinalsPublishQuizCard(props) {
+      useEffect(() => { ensureAssets(); }, []);
+      const openStudioWith = props && props.openStudioWith;
+      const block = props && props.block;
+      const settled = Boolean(block && ('kind' in block));
+      const isErr = Boolean(settled && block.isError);
+      const args = readToolArgs(block);
+      const res = parseToolResultJson(block);
+      const quizTitle = (res && res.title) || (args && args.quiz && args.quiz.title) || (args && args.slug) || '新刷题集';
+      const cSlug = (res && res.courseSlug) || (args && args.courseSlug) || 'coa';
+      const qCnt = (res && res.questionCount) || (args && args.quiz && Array.isArray(args.quiz.questions) ? args.quiz.questions.length : 0);
+      const pts = (res && res.totalPoints) || 0;
+      const quizFile = res && res.quizFile;
+
+      return h('div', { className: 'omf-dsh-card' },
+        h('div', { className: 'omf-dsh-card-top' },
+          h('div', { className: 'omf-dsh-card-title' },
+            h(Icon, { name: 'sidebar-glyph', size: 14 }),
+            h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, quizTitle),
+            h('span', { className: 'omf-dsh-badge ' + (isErr ? 'err' : (settled ? 'ok' : '')) },
+              isErr ? '发布失败' : (settled ? '已推送刷题台' : '生成验题中...')
+            )
+          ),
+          settled && !isErr && quizFile && openStudioWith ? h('button', {
+            className: 'omf-dsh-cta',
+            onClick: () => openStudioWith({ courseSlug: cSlug, tab: 'drill', quizFile }),
+          }, '立即开始刷题', h(Icon, { name: 'right', size: 12 })) : null
+        ),
+        h('div', { className: 'omf-dsh-card-meta' },
+          h('span', null, '科目：' + cSlug),
+          qCnt > 0 ? h('span', null, '· 共 ' + qCnt + ' 题') : null,
+          pts > 0 ? h('span', null, '· ' + pts + ' 分') : null,
+          isErr ? h('span', { style: { color: 'var(--dsw-alias-state-error-primary, #f25a5a)' } }, '请检查科目卷面/上机约束或 C++17 编译报错') : null
+        )
+      );
+    }
+
+    function FinalsRecordMistakeCard(props) {
+      useEffect(() => { ensureAssets(); }, []);
+      const openStudioWith = props && props.openStudioWith;
+      const block = props && props.block;
+      const settled = Boolean(block && ('kind' in block));
+      const isErr = Boolean(settled && block.isError);
+      const args = readToolArgs(block);
+      const res = parseToolResultJson(block);
+      const cSlug = (res && res.courseSlug) || (args && args.courseSlug) || 'coa';
+      const cLabel = (res && (res.courseShort || res.courseLabel)) || cSlug;
+      const added = (res && Number(res.addedCount)) || 0;
+      const updated = (res && Number(res.updatedCount)) || 0;
+      const missedList = Array.isArray(args && args.missed) ? args.missed : [];
+
+      return h('div', { className: 'omf-dsh-card' },
+        h('div', { className: 'omf-dsh-card-top' },
+          h('div', { className: 'omf-dsh-card-title' },
+            h(Icon, { name: 'save', size: 14 }),
+            h('span', null, '错题已同步 · ' + cLabel),
+            h('span', { className: 'omf-dsh-badge ' + (isErr ? 'err' : (settled ? 'warn' : '')) },
+              isErr ? '写入失败' : (settled ? ('新增 ' + added + (updated > 0 ? (' / 更新 ' + updated) : '')) : '写入错题本...')
+            )
+          ),
+          settled && !isErr && openStudioWith ? h('button', {
+            className: 'omf-dsh-cta subtle',
+            onClick: () => openStudioWith({ courseSlug: cSlug, tab: 'mistakes', refresh: true }),
+          }, '查看错题本', h(Icon, { name: 'right', size: 12 })) : null
+        ),
+        missedList.length > 0 ? h('div', { className: 'omf-dsh-card-meta' },
+          missedList.slice(0, 3).map((m, i) => h('span', { key: i, className: 'omf-dsh-badge' }, (m && (m.topic || m.id)) || '错题'))
+        ) : null
+      );
+    }
+
+    function FinalsUpdateDocCard(props) {
+      useEffect(() => { ensureAssets(); }, []);
+      const openStudioWith = props && props.openStudioWith;
+      const block = props && props.block;
+      const settled = Boolean(block && ('kind' in block));
+      const isErr = Boolean(settled && block.isError);
+      const args = readToolArgs(block);
+      const res = parseToolResultJson(block);
+      const cSlug = (res && res.courseSlug) || (args && args.courseSlug) || 'coa';
+      const cLabel = (res && (res.courseLabel || res.courseShort)) || cSlug;
+      const kind = (res && res.docKind) || (args && args.docKind) || 'cheatsheet';
+      const isSyl = kind === 'syllabus';
+
+      return h('div', { className: 'omf-dsh-card' },
+        h('div', { className: 'omf-dsh-card-top' },
+          h('div', { className: 'omf-dsh-card-title' },
+            h(Icon, { name: 'sparkles', size: 14 }),
+            h('span', null, cLabel + ' · ' + (isSyl ? '考点图谱' : '考前急救小抄')),
+            h('span', { className: 'omf-dsh-badge ' + (isErr ? 'err' : (settled ? 'ok' : '')) },
+              isErr ? '更新失败' : (settled ? '已热更新' : '写入中...')
+            )
+          ),
+          settled && !isErr && openStudioWith ? h('button', {
+            className: 'omf-dsh-cta subtle',
+            onClick: () => openStudioWith({ courseSlug: cSlug, tab: isSyl ? 'syllabus' : 'cheatsheet', refresh: true }),
+          }, isSyl ? '打开考点图谱' : '打开急救小抄', h(Icon, { name: 'right', size: 12 })) : null
+        )
+      );
+    }
+
+    function FinalsStatusToolCard(props) {
+      useEffect(() => { ensureAssets(); }, []);
+      const openStudioWith = props && props.openStudioWith;
+      const block = props && props.block;
+      const settled = Boolean(block && ('kind' in block));
+      const res = parseToolResultJson(block);
+      const courses = (res && Array.isArray(res.courses)) ? res.courses : [];
+      const pending = (res && Number(res.totalPendingMistakes)) || 0;
+
+      return h('div', { className: 'omf-dsh-card' },
+        h('div', { className: 'omf-dsh-card-top' },
+          h('div', { className: 'omf-dsh-card-title' },
+            h(Icon, { name: 'sidebar-glyph', size: 14 }),
+            h('span', null, '期末刷题进度总览'),
+            settled ? h('span', { className: 'omf-dsh-badge ' + (pending > 0 ? 'warn' : 'ok') },
+              pending > 0 ? ('待复测错题 ' + pending + ' 道') : '暂无待复测错题'
+            ) : h('span', { className: 'omf-dsh-badge' }, '读取中...')
+          ),
+          settled && openStudioWith ? h('button', {
+            className: 'omf-dsh-cta subtle',
+            onClick: () => openStudioWith({ tab: 'drill' }),
+          }, '进入刷题台', h(Icon, { name: 'right', size: 12 })) : null
+        ),
+        courses.length > 0 ? h('div', { className: 'omf-dsh-status-grid' },
+          courses.map(c => {
+            const p = (c.mistakeCounts && c.mistakeCounts.pending) || 0;
+            const cd = c.daysUntilExam != null && c.daysUntilExam >= 0 ? ('距考 ' + c.daysUntilExam + ' 天') : '';
+            return h('button', {
+              key: c.slug,
+              className: 'omf-dsh-status-cell',
+              onClick: () => openStudioWith && openStudioWith({ courseSlug: c.slug, tab: p > 0 ? 'mistakes' : 'drill' }),
+            },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 } },
+                h('strong', { style: { fontSize: 12.5 } }, c.short || c.slug),
+                cd ? h('span', { style: { fontSize: 10.5, color: 'var(--dsw-alias-state-warn-primary, #f7ad31)' } }, cd) : null
+              ),
+              h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-secondary, #9ea3ad)' } },
+                '题集 ' + ((c.quizzes && c.quizzes.length) || 0) + ' · 待复测 ' + p
+              )
+            );
+          })
+        ) : null
+      );
+    }
+
+    // ===== Native Main Chat Floating Selection Actions (conversation.chat.selection-actions) =====
+    function FinalsSelectionActions(props) {
+      useEffect(() => { ensureAssets(); }, []);
+      const readText = props && props.readText;
+      const clearSelection = props && props.clearSelection;
+      const dismiss = props && props.dismiss;
+      const onQuickMistake = props && props.onQuickMistake;
+      const onDrillVariant = props && props.onDrillVariant;
+
+      const handleClip = async () => {
+        const text = typeof readText === 'function' ? readText() : null;
+        if (!text || !String(text).trim()) { if (dismiss) dismiss(); return; }
+        if (clearSelection) clearSelection();
+        if (dismiss) dismiss();
+        if (onQuickMistake) await onQuickMistake(String(text).trim());
+      };
+
+      const handleVariant = () => {
+        const text = typeof readText === 'function' ? readText() : null;
+        if (!text || !String(text).trim()) { if (dismiss) dismiss(); return; }
+        if (clearSelection) clearSelection();
+        if (dismiss) dismiss();
+        if (onDrillVariant) onDrillVariant(String(text).trim());
+      };
+
+      return h('span', { className: 'omf-dsh-sel-group' },
+        h('button', {
+          type: 'button',
+          className: 'omf-dsh-sel-btn',
+          title: '将选中内容一键存入当前科目错题本',
+          onPointerDown: (e) => e.preventDefault(),
+          onClick: handleClip,
+        }, h(Icon, { name: 'save', size: 12 }), '记错题'),
+        h('button', {
+          type: 'button',
+          className: 'omf-dsh-sel-btn',
+          title: '跳到刷题工作台，让 AI 针对选中内容出一道变式题',
+          onPointerDown: (e) => e.preventDefault(),
+          onClick: handleVariant,
+        }, h(Icon, { name: 'sparkles', size: 12 }), '出变式')
+      );
+    }
+
+    // ===== Native New-Chat Hero Study Pill (conversation.hero.options) =====
+    function FinalsHeroStudyChip(props) {
+      const liveStore = props && props.liveStore;
+      const openStudioWith = props && props.openStudioWith;
+      const [ws, setWs] = useState(() => liveStore ? liveStore.get() : null);
+
+      useEffect(() => {
+        ensureAssets();
+        if (!liveStore) return;
+        setWs(liveStore.get());
+        return liveStore.subscribe(setWs);
+      }, [liveStore]);
+
+      const pending = (ws && Number(ws.totalPendingMistakes)) || 0;
+      const courses = (ws && Array.isArray(ws.courses)) ? ws.courses : [];
+      const nearest = courses
+        .filter(c => typeof c.daysUntilExam === 'number' && c.daysUntilExam >= 0)
+        .sort((a, b) => a.daysUntilExam - b.daysUntilExam)[0];
+
+      const label = pending > 0
+        ? ('刷题 · 待斩 ' + pending + ' 题')
+        : (nearest ? ('刷题 · ' + nearest.short + ' 距考 ' + nearest.daysUntilExam + ' 天') : '进入刷题');
+
+      return h('div', { className: 'omf-dsh-hero-wrap' },
+        h('button', {
+          type: 'button',
+          className: 'omf-dsh-hero-btn',
+          onClick: () => openStudioWith && openStudioWith({ tab: pending > 0 ? 'mistakes' : 'drill', courseSlug: nearest ? nearest.slug : undefined }),
+          title: '进入 oh-my-finals 刷题工作台 (⌘⇧F)',
+        },
+          h(Icon, { name: 'sidebar-glyph', size: 13 }),
+          h('span', null, label)
+        ),
+        h('button', {
+          type: 'button',
+          className: 'omf-dsh-hero-btn',
+          onClick: () => openStudioWith && openStudioWith({ tab: 'tablet' }),
+          title: '直达无题模式：平板自带题目投屏批改 (⌘⇧U)',
+        },
+          h(Icon, { name: 'tablet', size: 13 }),
+          h('span', null, '无题')
+        )
+      );
+    }
+
+    // ===== Native Document Preview Header Action (sidebar.right.tab.document.actions) =====
+    function parseQuizRelFromAbsPath(absPath) {
+      const norm = String(absPath || '').replace(/\\/g, '/');
+      const m = norm.match(/(?:^|\/)(courses\/([a-z0-9-]+)\/mocks\/[^/]+\.json)$/i);
+      return m ? { quizFile: m[1], courseSlug: m[2] } : null;
+    }
+
+    const IMPORTABLE_DOC_EXT_RE = /\.(pdf|pptx?|docx?|md|txt|png|jpe?g|webp|csv)$/i;
+
+    function FinalsDocumentToolbarAction(props) {
+      useEffect(() => { ensureAssets(); }, []);
+      const absPath = props && props.absolutePath;
+      const onImportFile = props && props.onImportFile;
+      const openStudioWith = props && props.openStudioWith;
+      const [busy, setBusy] = useState(false);
+
+      if (!absPath) return null;
+      const quizMatch = parseQuizRelFromAbsPath(absPath);
+      if (quizMatch) {
+        return h('button', {
+          type: 'button',
+          className: 'omf-dsh-doc-btn',
+          onClick: () => openStudioWith && openStudioWith({ courseSlug: quizMatch.courseSlug, tab: 'drill', quizFile: quizMatch.quizFile }),
+          title: '在「刷题」工作台中交互式作答这套题集',
+        }, h(Icon, { name: 'sidebar-glyph', size: 12 }), '开始刷这套题');
+      }
+
+      const norm = String(absPath).replace(/\\/g, '/');
+      if (!IMPORTABLE_DOC_EXT_RE.test(norm) || /\/courses\/[a-z0-9-]+\/materials\//i.test(norm)) {
+        return null;
+      }
+
+      return h('button', {
+        type: 'button',
+        className: 'omf-dsh-doc-btn',
+        disabled: busy,
+        onClick: async () => {
+          if (busy || !onImportFile) return;
+          setBusy(true);
+          try { await onImportFile(absPath); }
+          finally { setBusy(false); }
+        },
+        title: '复制到当前科目 materials/ 供刷题工作台一键建图出题',
+      }, h(Icon, { name: 'upload', size: 12 }), busy ? '导入中...' : '导入刷题');
+    }
+
     // ===== Cordis Plugin Entry =====
     exports.name = 'dsh-oh-my-finals';
     exports.inject = ['slots', 'layout'];
@@ -6563,10 +8218,102 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       liveStore.start();
       const aiDrawerToggleListeners = new Set();
 
+      // Deep-link Navigation Bridge (powers Tool Cards, Selection Actions, File Menus, Hero Chip & Shortcuts!)
+      let pendingNavIntent = null;
+      const navListeners = new Set();
+      const studioNav = {
+        subscribe(fn) { navListeners.add(fn); return () => navListeners.delete(fn); },
+        consumePending() {
+          const p = pendingNavIntent;
+          pendingNavIntent = null;
+          return p;
+        },
+        dispatch(intent) {
+          if (navListeners.size > 0) {
+            navListeners.forEach(fn => { try { fn(intent); } catch {} });
+          } else {
+            pendingNavIntent = intent;
+          }
+        },
+      };
+
+      const notifyHostToast = (message, ok = true) => {
+        try {
+          const cm = ctx.get('contextMenus');
+          if (cm && typeof cm.notify === 'function') {
+            cm.notify(message, ok);
+            return true;
+          }
+        } catch {}
+        return false;
+      };
+
+      const openStudioWith = (intent) => {
+        try { ctx.layout.selectPanel(PANEL_ID); } catch {}
+        if (intent) studioNav.dispatch(intent);
+      };
+
+      const getActiveCourseInfo = () => {
+        const slug = omfPrefs.get().activeCourseSlug || 'coa';
+        const ws = liveStore.get();
+        const found = ws && Array.isArray(ws.courses) ? ws.courses.find(c => c.slug === slug) : null;
+        return { slug, short: (found && found.short) || slug, label: (found && found.label) || slug };
+      };
+
+      const importLocalFileToActiveCourse = async (absPath) => {
+        const cur = getActiveCourseInfo();
+        try {
+          const r = await fetch(API_BASE + '/import-local-file', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ courseSlug: cur.slug, sourcePath: absPath }),
+          });
+          const data = await r.json();
+          if (!r.ok || !data.ok) throw new Error((data && data.error) || '导入失败');
+          liveStore.refresh();
+          const msg = '已导入「' + data.fileName + '」到 ' + (data.courseShort || cur.short) + ' 课件库';
+          if (!notifyHostToast(msg, true)) openStudioWith({ courseSlug: cur.slug, tab: 'syllabus', refresh: true, toast: msg });
+          return true;
+        } catch (err) {
+          notifyHostToast('导入课件失败：' + (err && err.message ? err.message : String(err)), false);
+          return false;
+        }
+      };
+
+      const quickMistakeFromChatSelection = async (text) => {
+        const cur = getActiveCourseInfo();
+        try {
+          const r = await fetch(API_BASE + '/quick-mistake', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ courseSlug: cur.slug, text }),
+          });
+          const data = await r.json();
+          if (!r.ok || !data.ok) throw new Error((data && data.error) || '收藏失败');
+          liveStore.refresh();
+          notifyHostToast('已记入「' + (data.courseShort || cur.short) + '」错题本：' + (data.topic || ''), true);
+        } catch (err) {
+          notifyHostToast('记错题失败：' + (err && err.message ? err.message : String(err)), false);
+        }
+      };
+
+      const drillVariantFromChatSelection = (text) => {
+        const cur = getActiveCourseInfo();
+        const excerpt = text.length > 800 ? (text.slice(0, 800) + '...') : text;
+        openStudioWith({
+          courseSlug: cur.slug,
+          tab: 'drill',
+          openAi: true,
+          aiTitle: '划词变式题 · ' + cur.short,
+          aiPrompt: '请针对我刚才在主对话中划词选中的这段知识点/解析，为课程「' + cur.label + '」出一道同考点微调变式题考考我（先不要公布答案，等我作答；如果需要，也可以直接调用 `finals_publish_quiz` 推到左侧刷题区）：\n\n> ' + excerpt.replace(/\n/g, '\n> '),
+        });
+      };
+
       ctx.on('dispose', () => {
         aiSession.dispose();
         liveStore.dispose();
         aiDrawerToggleListeners.clear();
+        navListeners.clear();
       });
 
       const openMainConversation = (sessionId) => {
@@ -6584,6 +8331,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         toggleSidebar: () => { try { ctx.layout.toggleSidebar(); } catch (_e) {} },
         aiSession,
         liveStore,
+        studioNav,
         onToggleAiDrawer: (fn) => {
           aiDrawerToggleListeners.add(fn);
           return () => aiDrawerToggleListeners.delete(fn);
@@ -6599,7 +8347,9 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
         if (!autoSelectedOnce) {
           autoSelectedOnce = true;
-          setTimeout(() => { try { ctx.layout.selectPanel(PANEL_ID); } catch (_e) {} }, 120);
+          if (omfPrefs.get().autoOpenOnLaunch !== false) {
+            setTimeout(() => { try { ctx.layout.selectPanel(PANEL_ID); } catch (_e) {} }, 120);
+          }
         }
         return dispose;
       });
@@ -6617,6 +8367,119 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         id: PANEL_ID,
         inject: () => ({ liveStore }),
       }, FinalsSidebarBadge));
+
+      // Native DSH Main Chat Custom Tool Call Cards (renders interactive cards for our 4 tools!)
+      ctx.slots.inject('tool.call.toolview', function* () {
+        yield ctx.slots.register({
+          name: 'tool.call.toolview',
+          key: 'finals_publish_quiz',
+          inject: () => ({ openStudioWith }),
+        }, FinalsPublishQuizCard);
+        yield ctx.slots.register({
+          name: 'tool.call.toolview',
+          key: 'finals_record_mistake',
+          inject: () => ({ openStudioWith }),
+        }, FinalsRecordMistakeCard);
+        yield ctx.slots.register({
+          name: 'tool.call.toolview',
+          key: 'finals_update_doc',
+          inject: () => ({ openStudioWith }),
+        }, FinalsUpdateDocCard);
+        yield ctx.slots.register({
+          name: 'tool.call.toolview',
+          key: 'finals_get_status',
+          inject: () => ({ openStudioWith }),
+        }, FinalsStatusToolCard);
+      });
+
+      // Native DSH Main Chat Text-Selection Floating Pill ("记错题" & "出变式" right beside "引用"!)
+      ctx.slots.inject('conversation.chat.selection-actions', () => ctx.slots.register({
+        name: 'conversation.chat.selection-actions',
+        id: 'oh-my-finals.selection',
+        order: 60,
+        label: () => '刷题划词',
+        inject: () => ({
+          onQuickMistake: quickMistakeFromChatSelection,
+          onDrillVariant: drillVariantFromChatSelection,
+        }),
+      }, FinalsSelectionActions));
+
+      // Native DSH New-Session Welcome Hero Study Pill ("刷题 · 待斩 N 题" + "无题")
+      ctx.slots.inject('conversation.hero.options', () => ctx.slots.register({
+        name: 'conversation.hero.options',
+        id: 'oh-my-finals.hero',
+        order: 90,
+        label: () => '刷题入口',
+        inject: () => ({ liveStore, openStudioWith }),
+      }, FinalsHeroStudyChip));
+
+      // Native DSH Right Document Preview Header Toolbar ("导入刷题" / "开始刷这套题")
+      ctx.slots.inject('sidebar.right.tab.document.actions', () => ctx.slots.register({
+        name: 'sidebar.right.tab.document.actions',
+        id: 'oh-my-finals.doc-action',
+        order: 80,
+        label: () => '导入刷题',
+        inject: () => ({
+          onImportFile: importLocalFileToActiveCourse,
+          openStudioWith,
+        }),
+      }, FinalsDocumentToolbarAction));
+
+      // Native DSH Context Menu Icon & File Right-Click Actions (Import Courseware / Open Quiz JSON!)
+      ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({
+        name: 'contextMenu.icon',
+        key: 'oh-my-finals.icon',
+      }, () => h(FinalsPanelIcon, { size: 14 })));
+
+      ctx.inject(['contextMenus'], (cmCtx) => {
+        if (!cmCtx.contextMenus || typeof cmCtx.contextMenus.register !== 'function') return;
+        try {
+          cmCtx.effect(() => cmCtx.contextMenus.register({
+            id: 'oh-my-finals.file',
+            target: 'file',
+            order: 240,
+            resolve: async ({ sessionId, path: filePath, hostId }, signal) => {
+              let absPath = filePath;
+              try {
+                const remote = ctx.get('remote');
+                if (remote && remote.workspaceFiles && typeof remote.workspaceFiles.stat === 'function') {
+                  const loc = hostId === void 0 ? { path: filePath } : { path: filePath, hostId };
+                  const res = await remote.workspaceFiles.stat(sessionId, loc, signal);
+                  if (res && res.ok && res.value && res.value.absolutePath) absPath = res.value.absolutePath;
+                }
+              } catch {}
+              if (signal && signal.aborted) return [];
+              if (!absPath) return [];
+
+              const quizMatch = parseQuizRelFromAbsPath(absPath);
+              if (quizMatch) {
+                return [{
+                  id: 'oh-my-finals.open-quiz',
+                  icon: { key: 'oh-my-finals.icon' },
+                  separatorBefore: true,
+                  label: '在「刷题」工作台打开此题集',
+                  run: () => openStudioWith({ courseSlug: quizMatch.courseSlug, tab: 'drill', quizFile: quizMatch.quizFile }),
+                }];
+              }
+
+              const norm = String(absPath).replace(/\\/g, '/');
+              if (IMPORTABLE_DOC_EXT_RE.test(norm) && !/\/courses\/[a-z0-9-]+\/materials\//i.test(norm)) {
+                const cur = getActiveCourseInfo();
+                return [{
+                  id: 'oh-my-finals.import-material',
+                  icon: { key: 'oh-my-finals.icon' },
+                  separatorBefore: true,
+                  label: '导入到刷题课件（' + cur.short + '）',
+                  run: () => importLocalFileToActiveCourse(absPath),
+                }];
+              }
+              return [];
+            },
+          }), 'oh-my-finals: file context menu');
+        } catch (err) {
+          console.warn('[oh-my-finals] file context menu skipped:', err);
+        }
+      });
 
       // Native DSH Settings Modal Section ("刷题" tab inside DeepSeek Harness Settings!)
       ctx.slots.inject('settings.section', () => ctx.slots.register({
@@ -6665,6 +8528,24 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
               },
             },
           }), 'oh-my-finals: shortcut toggle panel');
+
+          scCtx.effect(() => scCtx.shortcuts.register({
+            id: 'oh-my-finals.free-mode',
+            label: () => '一键打开「无题模式」（平板投屏批改）',
+            aliases: ['finals free', 'tablet', 'cast', '无题模式', '平板投屏'],
+            defaults: {
+              'desktop:macos': { code: 'KeyU', modifiers: ['primary', 'shift'] },
+              'desktop:windows': { code: 'KeyU', modifiers: ['primary', 'shift'] },
+              'desktop:linux': { code: 'KeyU', modifiers: ['primary', 'shift'] },
+              'web:macos': { code: 'KeyU', modifiers: ['primary', 'alt'] },
+              'web:windows': { code: 'KeyU', modifiers: ['primary', 'alt'] },
+            },
+            regions: ['page', 'editable'],
+            resolve: ({ modal }) => modal !== null ? { status: 'pass' } : {
+              status: 'handled',
+              run: () => { openStudioWith({ tab: 'tablet' }); },
+            },
+          }), 'oh-my-finals: shortcut free tablet mode');
 
           scCtx.effect(() => scCtx.shortcuts.register({
             id: 'oh-my-finals.ai-drawer',

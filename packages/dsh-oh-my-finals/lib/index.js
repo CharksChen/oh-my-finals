@@ -13,7 +13,8 @@
  */
 
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -82,27 +83,43 @@ function getWorkspaceRoot() {
 }
 
 function buildFinalsSystemPrompt(rootDir) {
+  let liveSummaryLines = []
+  try {
+    const st = loadWorkspaceState(rootDir)
+    if (st && Array.isArray(st.courses) && st.courses.length) {
+      liveSummaryLines = [
+        '当前实时复习状态（随工作区自动刷新）：',
+        ...st.courses.map((c) => {
+          const examTag = c.daysUntilExam != null
+            ? (c.daysUntilExam > 0 ? `距考 ${c.daysUntilExam} 天` : (c.daysUntilExam === 0 ? '今日考试' : '已考完'))
+            : '未设考期'
+          const pending = (c.mistakeCounts && c.mistakeCounts.pending) || 0
+          return `- \`${c.slug}\`（${c.label} · ${c.examFormat} · ${examTag} · 课件 ${c.materials.length} · 题集 ${c.quizzes.length} · 待复测错题 ${pending}）`
+        }),
+        '',
+      ]
+    }
+  } catch { /* fallback cleanly if workspace not initialized yet */ }
+
   return [
     '【已启用 oh-my-finals DeepSeek Harness「刷题」插件】',
-    `当前复习工作区根目录：\`${rootDir}\`（四门预置课程目录：\`courses/coa\` 计组、\`courses/discrete-math\` 离散数学、\`courses/dsa\` 数据结构与算法、\`courses/prob-stat\` 概率论与数理统计）。`,
-    '',
-    '当用户从「刷题」界面发起任务或进行期末复习时，请严格遵守以下铁律：',
+    `当前复习工作区根目录：\`${rootDir}\`（支持预置与用户自定义科目，位于 \`courses/<slug>/\`）。`,
+    ...liveSummaryLines,
+    '当用户从「刷题」工作台、无题模式或主对话发起复习任务时，请严格遵守以下铁律：',
     '1. **极速零废话**：答对单题只用 1–2 行确认关键点立刻出下一题；答错或「不会」只给 20 秒急救卡（≤3 行底层知识点 + 题眼破题第一步 + 简明解法 + 1 道当场变式验证题），绝不粘贴大段教材。',
     '2. **计算/模拟题强制 Python 验算**：凡涉及进制/IEEE 754/Cache 位划分/AMAT/流水线、KMP next/ASL/树与排序模拟、概率积分/贝叶斯/MLE、真值表/矩阵/图计数，出题或判卷前必须先用 Python 验算标准答案。',
-    '3. **优先使用内置原生工具直接推送到「刷题」界面**：',
-    '   - 先用 `finals_get_status` 一键读取四门课进度、课件列表、已有题集与待复测错题数；',
-    '   - 出题时直接调用 `finals_publish_quiz` 写入 `courses/<course>/mocks/<slug>.json`（工具会自动校验科目卷面/上机边界、实跑 C++17 参考答案，并实时热推送到「刷题」工作台，用户无需手动刷新！）；',
-    '   - 发现薄弱错题时可调用 `finals_record_mistake` 实时记入错题本与急救小抄。',
+    '3. **优先使用内置原生工具直接推送到「刷题」界面（主对话中会渲染专属交互卡片）**：',
+    '   - `finals_get_status`：一键读取全部科目进度、考试倒计时、课件列表、已有题集与待复测错题数；',
+    '   - `finals_publish_quiz`：写入 `courses/<course>/mocks/<slug>.json`（自动校验科目卷面/上机边界、实跑 C++17 参考答案，并实时热推送到「刷题」工作台，主对话会渲染可一键跳转的题集卡片）；',
+    '   - `finals_record_mistake`：实时记入错题本与急救小抄（主对话会渲染错题卡片，侧栏红点实时更新）；',
+    '   - `finals_update_doc`：直接刷新某科目的考前急救小抄（`cheatsheet`）或考点图谱（`syllabus`）并实时推送到页面。',
     '   - 题集顶层字段：`{ id, course, courseSlug, title, mode: "drill"|"quiz"|"mock", timeLimitMinutes, cheatsheet: [{title, body, diagram?}], questions: [...] }`',
     '   - 每题支持 5 种 `type`：`"single" | "multi" | "fill" | "step" | "code"`，建议附带 `courseSlug` 与 `examTrack`（`"paper"` 卷面 / `"lab"` 上机实验）。',
-    '     - **科目考试边界（极其重要）**：`计算机组成原理 (coa)`、`离散数学 (discrete-math)`、`概率论与数理统计 (prob-stat)` 均为**纯卷面考试**，严禁生成 `type: "code"` 上机编程题！仅 `数据结构与算法 (dsa)` 区分两条线：**理论课卷面**（单选/多选/填空/算法思想与手写分析大题）与 **实验课上机**（`type: "code"` C++17 真编译判题）。',
-    '     - `step` 必带 `rubric: [{step, points}]`。当用户从「平板投屏」提交手写解答图片请求判题时，请逐行核对图片中的推导步骤，严格按 `rubric` 给出每步得分与总分，精准指出错在哪一行，再给 2-3 行最简订正提示。',
-    '     - `code`（仅限数据结构与算法上机实验 C++17 题，模拟高校 Matrix 机考环境）：必须声明 `language: "cpp"`, `courseSlug: "dsa"`, `examTrack: "lab"`, `timeLimitMs`（如 1000）, `memoryLimitMb`（如 32）, `testCases: [{name, input, expectedOutput}]`, `referenceCode`，并支持以下**两种真实机考作答模式**（优先使用 `files` 数组）：',
-    '       1) **单文件模式 (`examStyle: "single-file"`)**：`files: [{ name: "main.cpp", content: "", readonly: false }]`，只给一个空白 `main.cpp`，学生从零补全 `#include` 与完整 `main()`。',
-    '       2) **多文件补全模式 (`examStyle: "multi-file"`)**：`files: [{ name: "Solution.cpp", content: "...", readonly: false }, { name: "main.cpp", content: "...", readonly: true }, { name: "Solution.h", content: "...", readonly: true }]`，驱动与头文件锁定只读，学生只需补全可编辑的函数实现 `.cpp` 文件。',
-    '       生成前必须用 `clang++ -std=c++17` 实跑验证 `referenceCode` 全用例通过！',
+    '     - **科目考试边界（极其重要）**：纯卷面考试科目（`supportsCpp: false`，如计组、离散、概统）严禁生成 `type: "code"` 上机编程题！仅支持上机实验的科目（如 `dsa` 数据结构与算法）区分**理论课卷面**与**实验课上机**（`type: "code"` C++17 真编译判题）。',
+    '     - `step` 必带 `rubric: [{step, points}]`。当用户从平板投屏或「无题模式」提交手写画面请求判题时，请逐行核对图片中的推导步骤，给出每步得失与精准错因，再给 2–3 行最简订正提示。',
+    '     - `code`（仅限上机实验 C++17 题，模拟高校 Matrix 机考环境）：必须声明 `language: "cpp"`, `courseSlug: "dsa"`, `examTrack: "lab"`, `timeLimitMs`（如 1000）, `memoryLimitMb`（如 32）, `testCases: [{name, input, expectedOutput}]`, `referenceCode`，并优先使用 `files` 数组区分单文件空白 `main.cpp`（`examStyle: "single-file"`）或多文件只读驱动补全（`examStyle: "multi-file"`），生成前必须实跑验证 `referenceCode` 全用例通过！',
     '   - **强制配矢量图**：善用内置 6 类离线 SVG 引擎写进 `diagram` / `emergency.diagram`：`bitfield`、`pipeline`、`array-match`、`tree`、`graph`、`plot`。数学公式用标准 LaTeX `$...$` / `$$...$$`。',
-    '4. **资料导入与文件落盘**：导入课件时可运行 `python3 .agents/skills/oh-my-finals/scripts/index_materials.py courses/<course>/materials` 提取 PDF/PPTX/DOCX 提纲，再更新 `syllabus.md`、`mistakes.md`、`cheatsheet.md`。',
+    '4. **资料导入与文件落盘**：导入课件时可运行 `python3 .agents/skills/oh-my-finals/scripts/index_materials.py courses/<course>/materials` 提取 PDF/PPTX/DOCX 提纲，再调用 `finals_update_doc` 更新 `syllabus` 或 `cheatsheet`。',
   ].join('\n')
 }
 
@@ -864,21 +881,103 @@ function saveUploadedMaterial(wsRoot, { courseSlug, fileName, base64 }) {
   return { ok: true, courseSlug: cleanCourse, fileName: safeName, relPath, sizeBytes: buf.length }
 }
 
+const ALLOWED_MATERIAL_EXTS = new Set(['.pdf', '.pptx', '.ppt', '.docx', '.doc', '.md', '.txt', '.png', '.jpg', '.jpeg', '.webp', '.json', '.csv'])
+
+function importLocalMaterialFile(wsRoot, { courseSlug, sourcePath }) {
+  const cleanCourse = String(courseSlug || 'coa').trim().toLowerCase()
+  if (!/^[a-z0-9-]+$/.test(cleanCourse)) throw new Error('无效的课程目录名')
+  const absSrc = resolve(String(sourcePath || '').trim())
+  if (!absSrc || !existsSync(absSrc)) throw new Error('未找到本地源文件')
+  const st = statSync(absSrc)
+  if (!st.isFile()) throw new Error('只能导入文件，暂不支持直接导入整个文件夹')
+  if (st.size > 50 * 1024 * 1024) throw new Error('单个课件体积不能超过 50MB')
+  const rawName = absSrc.replace(/\\/g, '/').split('/').pop() || ''
+  const safeName = rawName.replace(/[<>:"|?*\x00-\x1f]/g, '_').replace(/^\.+/, '').trim()
+  const ext = extname(safeName).toLowerCase()
+  if (!ALLOWED_MATERIAL_EXTS.has(ext)) {
+    throw new Error(`暂不支持该文件格式（${ext || '无扩展名'}），支持 PDF / PPTX / DOCX / MD / TXT / 图片`)
+  }
+  const matDir = join(wsRoot, 'courses', cleanCourse, 'materials')
+  mkdirSync(matDir, { recursive: true })
+  const dest = join(matDir, safeName)
+  if (resolve(dest) !== absSrc) {
+    copyFileSync(absSrc, dest)
+  }
+  const meta = readCourseMeta(wsRoot, cleanCourse)
+  const relPath = `courses/${cleanCourse}/materials/${safeName}`
+  broadcastWorkspaceEvent('material-uploaded', { courseSlug: cleanCourse, fileName: safeName, relPath })
+  return { ok: true, courseSlug: cleanCourse, courseLabel: meta.label, courseShort: meta.short, fileName: safeName, relPath, sizeBytes: st.size }
+}
+
+function recordQuickSnippetMistake(wsRoot, { courseSlug, text, title }) {
+  const cleanCourse = String(courseSlug || 'coa').trim().toLowerCase()
+  if (!/^[a-z0-9-]+$/.test(cleanCourse)) throw new Error('无效的课程目录名')
+  const snippet = String(text || '').trim()
+  if (!snippet) throw new Error('摘录内容为空')
+  const meta = readCourseMeta(wsRoot, cleanCourse)
+  const firstLine = snippet.split(/\r?\n/).map(s => s.replace(/^[#>*\-\s]+/, '').trim()).find(Boolean) || '对话摘录要点'
+  const topic = String(title || firstLine).slice(0, 42)
+  const hash = createHash('sha1').update(cleanCourse + '|' + snippet.slice(0, 400)).digest('hex').slice(0, 10)
+  const out = appendMistakesToCourse(wsRoot, {
+    courseSlug: cleanCourse,
+    course: meta.label,
+    quizId: 'chat-clip',
+    quizTitle: 'DeepSeek 主对话划词摘录',
+    recordDashboard: false,
+    missed: [{
+      id: 'CLIP-' + hash.slice(0, 4).toUpperCase(),
+      quizId: 'chat-clip',
+      fingerprint: 'clip::' + hash,
+      courseSlug: cleanCourse,
+      topic,
+      priority: 'P0',
+      status: 'wrong',
+      prompt: snippet.slice(0, 900),
+      solution: snippet.length > 900 ? snippet.slice(0, 1200) : '',
+      trapRule: '来自 DeepSeek 主对话划词收藏，建议刷题前复测巩固',
+    }],
+  })
+  broadcastWorkspaceEvent('mistakes-updated', { courseSlug: cleanCourse, addedCount: out.addedCount, updatedCount: out.updatedCount })
+  return { ...out, courseSlug: cleanCourse, courseLabel: meta.label, courseShort: meta.short, topic }
+}
+
+function updateCourseDocument(wsRoot, { courseSlug, docKind, content }) {
+  const cleanCourse = String(courseSlug || '').trim().toLowerCase()
+  if (!/^[a-z0-9-]+$/.test(cleanCourse)) throw new Error('无效的课程目录名')
+  const kind = String(docKind || '').trim().toLowerCase()
+  const fileName = kind === 'cheatsheet' ? 'cheatsheet.md' : (kind === 'syllabus' ? 'syllabus.md' : '')
+  if (!fileName) throw new Error('docKind 必须为 cheatsheet 或 syllabus')
+  const body = String(content || '').trim()
+  if (!body) throw new Error('文档内容不能为空')
+  const courseDir = join(wsRoot, 'courses', cleanCourse)
+  mkdirSync(courseDir, { recursive: true })
+  const dest = join(courseDir, fileName)
+  writeFileSync(dest, body + '\n', 'utf8')
+  const meta = readCourseMeta(wsRoot, cleanCourse)
+  const relPath = `courses/${cleanCourse}/${fileName}`
+  broadcastWorkspaceEvent('doc-updated', { courseSlug: cleanCourse, docKind: kind, relPath })
+  return { ok: true, courseSlug: cleanCourse, courseLabel: meta.label, courseShort: meta.short, docKind: kind, relPath, charCount: body.length }
+}
+
 function formatFinalsSlashStatus(wsRoot) {
   const st = loadWorkspaceState(wsRoot)
-  const rows = st.courses.map(c =>
-    `| **${c.short}** (\`${c.slug}\`) | ${c.examFormat} | ${c.materials.length} | ${c.quizzes.length} | ${(c.mistakeCounts && c.mistakeCounts.pending) || 0} |`
-  )
+  const rows = st.courses.map((c) => {
+    const cd = c.daysUntilExam != null
+      ? (c.daysUntilExam > 0 ? `${c.daysUntilExam}天` : (c.daysUntilExam === 0 ? '今天' : '已考'))
+      : '-'
+    return `| **${c.short}** (\`${c.slug}\`) | ${c.examFormat} | ${cd} | ${c.materials.length} | ${c.quizzes.length} | ${(c.mistakeCounts && c.mistakeCounts.pending) || 0} |`
+  })
   return [
     '### 刷题工作台总览 (`oh-my-finals`)',
     '',
-    '| 课程 | 考试形态 | 课件 | 题集 | 待复测错题 |',
-    '| --- | --- | ---: | ---: | ---: |',
+    '| 课程 | 考试形态 | 距考 | 课件 | 题集 | 待复测错题 |',
+    '| --- | --- | ---: | ---: | ---: | ---: |',
     ...rows,
     '',
     `- **本机 C++17 评测**：${st.cppAvailable ? `已就绪 (\`${st.cppCompiler}\`)` : '未检测到编译器'}`,
     `- **工作区目录**：\`${st.workspaceRoot}\``,
-    '- **快捷用法**：`/finals mistakes` 查看待复测错题 · `/finals drill <coa|discrete-math|dsa|prob-stat> [考点]` 获取定向出题上下文 · 快捷键 `⌘⇧F` / `Ctrl+Shift+F` 直达刷题工作台。',
+    '- **快捷入口**：`⌘⇧F` 打开刷题 · `⌘⇧U` 直达无题模式（平板自带题） · `⌘⇧L` 页内 AI 助教',
+    '- **斜杠子命令**：`/finals mistakes [course]` 错题汇总 · `/finals drill <course> [考点]` 定向出题 · `/finals cheatsheet <course>` 刷新小抄',
   ].join('\n')
 }
 
@@ -914,24 +1013,24 @@ export function apply(ctx) {
     spCtx.systemPrompt.section({
       name: 'oh-my-finals',
       order: 210,
-      text: buildFinalsSystemPrompt(rootDir),
+      text: () => buildFinalsSystemPrompt(getWorkspaceRoot()),
       retirement: 'The oh-my-finals exam review instructions no longer apply.',
     })
   })
 
-  // Native DeepSeek Harness Agent Tools (live push straight into 刷题 UI!)
+  // Native DeepSeek Harness Agent Tools (live push straight into 刷题 UI + custom ToolView cards!)
   ctx.inject(['tools'], (tCtx) => {
     if (!tCtx.tools || typeof tCtx.tools.register !== 'function') return
     try {
       tCtx.tools.register({
         name: 'finals_get_status',
         host: 'independent',
-        description: 'Read live oh-my-finals study workspace status: courses (coa/discrete-math/dsa/prob-stat), exam format boundaries (paper vs C++17 lab), imported materials, quizzes, and pending mistakes count.',
+        description: 'Read live oh-my-finals study workspace status: all built-in & custom courses, exam countdowns, exam format boundaries (paper vs C++17 lab), imported materials, quizzes, and pending mistakes count.',
         parameters: {
           type: 'object',
           additionalProperties: false,
           properties: {
-            courseSlug: { type: 'string', description: 'Optional course slug filter (e.g. coa, discrete-math, dsa, prob-stat).' },
+            courseSlug: { type: 'string', description: 'Optional course slug filter (e.g. coa, discrete-math, dsa, prob-stat, or custom).' },
           },
         },
         output: {
@@ -942,7 +1041,7 @@ export function apply(ctx) {
         presentCall: (args) => ({
           card: 'generic',
           kind: 'read',
-          title: args && args.courseSlug ? `读取刷题进度 (${args.courseSlug})` : '读取四科期末复习进度',
+          title: args && args.courseSlug ? `读取刷题进度 (${args.courseSlug})` : '读取期末复习进度',
         }),
         async execute(args) {
           const wsRoot = getWorkspaceRoot()
@@ -954,6 +1053,8 @@ export function apply(ctx) {
             short: c.short,
             examFormat: c.examFormat,
             supportsCpp: c.supportsCpp,
+            examDate: c.examDate || null,
+            daysUntilExam: c.daysUntilExam,
             materialFiles: c.materials.map(m => m.relPath),
             quizzes: c.quizzes.map(q => ({ file: q.file, title: q.title, mode: q.mode, questionCount: q.questionCount })),
             mistakeCounts: c.mistakeCounts,
@@ -1041,7 +1142,36 @@ export function apply(ctx) {
             missed: Array.isArray(args && args.missed) ? args.missed : [],
           })
           broadcastWorkspaceEvent('mistakes-updated', { courseSlug: slug, addedCount: out.addedCount, updatedCount: out.updatedCount })
-          return out
+          return { ...out, courseSlug: slug, courseLabel: meta.label, courseShort: meta.short }
+        },
+      })
+
+      tCtx.tools.register({
+        name: 'finals_update_doc',
+        host: 'independent',
+        description: 'Write or refresh a course cheatsheet.md ("cheatsheet") or syllabus.md ("syllabus") in oh-my-finals and live-reload the 刷题 workbench UI.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['courseSlug', 'docKind', 'content'],
+          properties: {
+            courseSlug: { type: 'string', description: 'Target course slug (e.g. coa, discrete-math, dsa, prob-stat, or custom).' },
+            docKind: { type: 'string', enum: ['cheatsheet', 'syllabus'], description: 'Target document: cheatsheet (考前急救小抄) or syllabus (考点图谱).' },
+            content: { type: 'string', description: 'Full Markdown + LaTeX document content.' },
+          },
+        },
+        output: {
+          schema: { type: 'object', additionalProperties: true },
+          render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+        },
+        isConcurrencySafe: () => false,
+        presentCall: (args) => ({
+          card: 'generic',
+          kind: 'write',
+          title: (args && args.docKind === 'syllabus' ? '更新考点图谱' : '更新考前急救小抄') + ` (${(args && args.courseSlug) || ''})`,
+        }),
+        async execute(args) {
+          return updateCourseDocument(getWorkspaceRoot(), args || {})
         },
       })
     } catch { /* ignore if host tools schema differs */ }
@@ -1053,8 +1183,8 @@ export function apply(ctx) {
     try {
       cCtx.commands.register({
         name: 'finals',
-        description: '查看 oh-my-finals 四科复习进度、错题汇总或定向出题指引',
-        input: { hint: '[status | mistakes [course] | drill <coa|discrete-math|dsa|prob-stat> [考点]]' },
+        description: '查看 oh-my-finals 复习进度、考试倒计时、错题汇总或定向出题指引',
+        input: { hint: '[status | mistakes [course] | drill <course> [考点] | cheatsheet <course>]' },
         handler: (invocation) => {
           const wsRoot = getWorkspaceRoot()
           const raw = String((invocation && (invocation.input ?? invocation.rawInput ?? invocation.args)) || '').trim()
@@ -1077,7 +1207,20 @@ export function apply(ctx) {
             }
             return {
               kind: 'success',
-              text: `已定位课程 **${found.label}**（\`${found.slug}\` · ${found.examFormat}）${topic ? `，聚焦考点：**${topic}**` : ''}。\n直接对我说「出 6 道 P0 高频题」即可自动调用 \`finals_publish_quiz\` 实时推送到「刷题」工作台！`,
+              text: `已定位课程 **${found.label}**（\`${found.slug}\` · ${found.examFormat}）${topic ? `，聚焦考点：**${topic}**` : ''}。\n直接对我说「出 6 道 P0 高频题」即可自动调用 \`finals_publish_quiz\` 实时推送到「刷题」工作台并展示一键进入卡片！`,
+            }
+          }
+          if (sub === 'cheatsheet' || sub === 'cs') {
+            const cSlug = (parts[1] || 'coa').toLowerCase()
+            const st = loadWorkspaceState(wsRoot)
+            const found = st.courses.find(c => c.slug === cSlug)
+            if (!found) {
+              const opts = st.courses.map(c => `\`${c.slug}\`（${c.short}）`).join('、')
+              return { kind: 'error', text: `未知课程 \`${cSlug}\`。当前可选：${opts}。` }
+            }
+            return {
+              kind: 'success',
+              text: `### ${found.label} · 考前急救小抄\n\n${(found.cheatsheet || '（尚未生成小抄，可直接对我说「刷新本课急救小抄」）').trim()}`,
             }
           }
           return { kind: 'success', text: formatFinalsSlashStatus(wsRoot) }
@@ -1113,6 +1256,16 @@ export function apply(ctx) {
         if (req.method === 'POST' && sub === 'upload-material') {
           const body = await readJsonBody(req, 42 * 1024 * 1024)
           return sendJson(res, 200, saveUploadedMaterial(wsRoot, body))
+        }
+
+        if (req.method === 'POST' && sub === 'import-local-file') {
+          const body = await readJsonBody(req)
+          return sendJson(res, 200, importLocalMaterialFile(wsRoot, body))
+        }
+
+        if (req.method === 'POST' && sub === 'quick-mistake') {
+          const body = await readJsonBody(req)
+          return sendJson(res, 200, recordQuickSnippetMistake(wsRoot, body))
         }
 
         if (req.method === 'GET' && sub === 'quiz') {
@@ -1186,8 +1339,8 @@ export function apply(ctx) {
 
         if (req.method === 'POST' && sub === 'capture/snapshot') {
           castManager.rootDir = wsRoot
-          const body = await readJsonBody(req).catch(() => ({}))
-          const out = await nativeCapture.saveSnapshotPage(castManager, body.questionId || null)
+          const body = await readJsonBody(req, 20 * 1024 * 1024).catch(() => ({}))
+          const out = await nativeCapture.saveSnapshotPage(castManager, body.questionId || null, { dataUrl: body.dataUrl || null })
           return sendJson(res, 200, out)
         }
 
@@ -1196,10 +1349,17 @@ export function apply(ctx) {
           return sendJson(res, 200, { ok: true, status: st })
         }
 
+        if (req.method === 'DELETE' && sub.startsWith('capture/snapshots/')) {
+          castManager.rootDir = wsRoot
+          const pageNum = Number(sub.slice('capture/snapshots/'.length))
+          const out = nativeCapture.removeSavedPage(castManager, pageNum)
+          return sendJson(res, 200, out)
+        }
+
         if (req.method === 'POST' && sub === 'capture/grade-snap') {
           castManager.rootDir = wsRoot
-          const body = await readJsonBody(req).catch(() => ({}))
-          const out = await nativeCapture.captureForAiGrade(castManager, body.questionId || null)
+          const body = await readJsonBody(req, 20 * 1024 * 1024).catch(() => ({}))
+          const out = await nativeCapture.captureForAiGrade(castManager, body.questionId || null, { dataUrl: body.dataUrl || null })
           return sendJson(res, 200, out)
         }
 

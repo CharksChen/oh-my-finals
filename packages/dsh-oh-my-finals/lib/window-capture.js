@@ -24,7 +24,16 @@ import { findAdbBinary, getBundledBinInfo } from './cast-server.js'
 const IS_MAC = process.platform === 'darwin'
 const IS_WIN = process.platform === 'win32'
 const START_CODE_4 = Buffer.from([0x00, 0x00, 0x00, 0x01])
-export const CAPTURE_ENGINE_VERSION = 5
+export const CAPTURE_ENGINE_VERSION = 6
+
+function parseInlineDataUrl(dataUrl) {
+  const m = String(dataUrl || '').match(/^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=\s]+)$/)
+  if (!m) return null
+  const mediaType = m[1] === 'image/jpg' ? 'image/jpeg' : m[1]
+  const buffer = Buffer.from(m[2].replace(/\s+/g, ''), 'base64')
+  if (!buffer.length) return null
+  return { ok: true, buffer, mediaType }
+}
 
 function hex2(b) {
   return (b & 0xff).toString(16).padStart(2, '0')
@@ -431,11 +440,11 @@ async function listAdbSources() {
       key: `adb:${serial}`,
       serial,
       model,
-      label: isLan ? `${model}（局域网无线直采）` : `${model}（USB 原画直采）`,
-      subLabel: isLan ? `${serial} · Wi-Fi 原画无损直采` : `设备 ${serial} · 原画无损 · 免录屏权限`,
-      badge: isLan ? '局域网直采' : 'USB 直采',
-      recommended: true,
-      priority: isLan ? 94 : 98,
+      label: isLan ? `${model} · 无线` : `${model} · 有线`,
+      subLabel: isLan ? `局域网 ${serial.split(':')[0]}` : `USB 设备 ${serial}`,
+      badge: isLan ? '无线' : 'USB',
+      recommended: false,
+      priority: 50,
     })
   }
   return out
@@ -473,8 +482,8 @@ function rankAndFormatSources({ windows = [], displays = [], adbDevices = [], cu
       width: w.width,
       height: w.height,
       onScreen: Boolean(w.onScreen),
-      recommended: isProjection,
-      badge: isUserPinned ? '常用投屏' : (isProjection ? '投屏窗口' : (w.onScreen ? '运行中程序' : '后台程序')),
+      recommended: false,
+      badge: isUserPinned ? '常用窗口' : (isProjection ? '投屏窗口' : (w.onScreen ? '运行中' : '后台')),
       priority: priority + areaBonus,
     })
   }
@@ -495,9 +504,9 @@ function rankAndFormatSources({ windows = [], displays = [], adbDevices = [], cu
       width: disp.width,
       height: disp.height,
       isMain: Boolean(disp.isMain),
-      recommended: isSecondary,
-      badge: isSecondary ? '外接屏幕' : '主屏幕',
-      priority: isSecondary ? 90 : 12,
+      recommended: false,
+      badge: isSecondary ? '外接屏' : '主屏幕',
+      priority: isSecondary ? 60 : 12,
     })
   }
 
@@ -946,6 +955,7 @@ export class NativeCaptureManager {
     args.push('-')
 
     this._stopH264ProcessOnly()
+    this.h264LastKey = null
     this.h264StartedAt = Date.now()
     let gotAnyFrame = false
     let errText = ''
@@ -1143,10 +1153,13 @@ export class NativeCaptureManager {
     return this.getStatus()
   }
 
-  async saveSnapshotPage(castManager, questionId = null) {
-    if (!this.activeTarget) return { ok: false, error: '当前未开启窗口捕获' }
-    const cap = await this.captureOnce(this.activeTarget, { lossless: true })
-    if (!cap.ok) return { ok: false, error: cap.error || '截取页面失败' }
+  async saveSnapshotPage(castManager, questionId = null, opts = {}) {
+    let cap = opts && opts.dataUrl ? parseInlineDataUrl(opts.dataUrl) : null
+    if (!cap) {
+      if (!this.activeTarget) return { ok: false, error: '当前暂无可保存的投屏画面' }
+      cap = await this.captureOnce(this.activeTarget, { lossless: true })
+    }
+    if (!cap || !cap.ok) return { ok: false, error: (cap && cap.error) || '截取页面失败' }
     const pageNumber = this.savedPages.length + 1
     this.savedPages.push({
       pageNumber,
@@ -1157,11 +1170,43 @@ export class NativeCaptureManager {
     castManager.pushFrame({
       buffer: cap.buffer,
       mediaType: cap.mediaType,
-      source: this.activeTarget.kind === 'adb' ? 'adb-direct' : 'window-capture',
+      source: this.activeTarget ? (this.activeTarget.kind === 'adb' ? 'adb-direct' : 'window-capture') : 'local-snapshot',
       questionId: questionId || this.questionId,
       live: false,
       pages: this.savedPages.map((p, i) => ({ pageNumber: i + 1, buffer: p.buffer, mediaType: p.mediaType })),
     })
+    return { ok: true, savedPageCount: this.savedPages.length, status: this.getStatus() }
+  }
+
+  removeSavedPage(castManager, pageNum) {
+    const idx = Number(pageNum) - 1
+    if (!Number.isInteger(idx) || idx < 0 || idx >= this.savedPages.length) {
+      return { ok: false, error: '页码无效', status: this.getStatus() }
+    }
+    this.savedPages.splice(idx, 1)
+    this.savedPages.forEach((p, i) => { p.pageNumber = i + 1 })
+    if (this.savedPages.length > 0) {
+      const last = this.savedPages[this.savedPages.length - 1]
+      castManager.pushFrame({
+        buffer: last.buffer,
+        mediaType: last.mediaType,
+        source: this.activeTarget ? (this.activeTarget.kind === 'adb' ? 'adb-direct' : 'window-capture') : 'local-snapshot',
+        questionId: this.questionId,
+        live: false,
+        pages: this.savedPages.map((p, i) => ({ pageNumber: i + 1, buffer: p.buffer, mediaType: p.mediaType })),
+      })
+    } else if (!this.running) {
+      castManager.clearFrame()
+    } else if (castManager.latestBuffer) {
+      castManager.pushFrame({
+        buffer: castManager.latestBuffer,
+        mediaType: castManager.latestMediaType || 'image/png',
+        source: this.activeTarget && this.activeTarget.kind === 'adb' ? 'adb-direct' : 'window-capture',
+        questionId: this.questionId,
+        live: false,
+        pages: [{ pageNumber: 1, buffer: castManager.latestBuffer, mediaType: castManager.latestMediaType || 'image/png' }],
+      })
+    }
     return { ok: true, savedPageCount: this.savedPages.length, status: this.getStatus() }
   }
 
@@ -1170,10 +1215,13 @@ export class NativeCaptureManager {
     return this.getStatus()
   }
 
-  async captureForAiGrade(castManager, questionId = null) {
-    if (!this.activeTarget) return { ok: false, error: '当前未开启窗口捕获' }
-    const cap = await this.captureOnce(this.activeTarget, { lossless: true })
-    if (!cap.ok) return { ok: false, error: cap.error || '截取判题高清画面失败', permissionRequired: Boolean(cap.permissionRequired) }
+  async captureForAiGrade(castManager, questionId = null, opts = {}) {
+    let cap = opts && opts.dataUrl ? parseInlineDataUrl(opts.dataUrl) : null
+    if (!cap) {
+      if (!this.activeTarget) return { ok: false, error: '当前未开启投屏' }
+      cap = await this.captureOnce(this.activeTarget, { lossless: true })
+    }
+    if (!cap || !cap.ok) return { ok: false, error: (cap && cap.error) || '截取判题高清画面失败', permissionRequired: Boolean(cap && cap.permissionRequired) }
 
     const allPages = this.savedPages.map((p, i) => ({
       pageNumber: i + 1,
@@ -1194,7 +1242,7 @@ export class NativeCaptureManager {
     castManager.pushFrame({
       buffer: cap.buffer,
       mediaType: cap.mediaType,
-      source: this.activeTarget.kind === 'adb' ? 'adb-direct' : 'window-capture',
+      source: this.activeTarget ? (this.activeTarget.kind === 'adb' ? 'adb-direct' : 'window-capture') : 'local-snapshot',
       questionId: questionId || this.questionId,
       live: false,
       pages: allPages,

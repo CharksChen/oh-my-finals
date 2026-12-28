@@ -196,20 +196,21 @@ function renderTabletCompanionHtml(token) {
     --green: #4ed17e;
     --red: #f25a5a;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   html, body {
     margin: 0; padding: 0; height: 100%; width: 100%;
     background: #18181b; color: var(--fg);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
-    overflow: hidden; overscroll-behavior: none;
+    overflow: hidden; overscroll-behavior: none; touch-action: none;
   }
   .app { position: relative; width: 100%; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 
-  /* Full-bleed Dual-Layer Paper + Ink Stage */
-  .stage { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; background: #fff; }
+  /* Full-bleed Multi-Layer Paper + Ink + Hardware-Predicted Ink Stage */
+  .stage { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; background: #fff; overscroll-behavior: none; }
   canvas.layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #paperLayer { pointer-events: none; z-index: 1; }
   #inkLayer { touch-action: none; cursor: crosshair; z-index: 2; }
+  #predictLayer { pointer-events: none; z-index: 3; }
 
   /* Top Floating Capsule Toolbar (collapsible in Immersive Mode!) */
   .dock-top {
@@ -391,6 +392,13 @@ function renderTabletCompanionHtml(token) {
       <input type="range" class="omf-range" id="sizeSlider" min="0.8" max="12" step="0.2" value="2.4" />
       <div class="dot-preview"><span id="sizePreviewDot" style="width:6px;height:6px"></span></div>
     </div>
+    <div class="pop-row" id="penStyleRow">
+      <span>笔尖风格</span>
+      <div class="pill-seg">
+        <button class="tbtn active" id="penFountain" style="height:26px">钢笔</button>
+        <button class="tbtn" id="penBallpoint" style="height:26px">圆珠笔</button>
+      </div>
+    </div>
     <div class="pop-row" id="penPresetRow">
       <button class="tbtn" data-preset="1.4" style="flex:1;background:rgba(255,255,255,0.06)">极细 1.4</button>
       <button class="tbtn" data-preset="2.4" style="flex:1;background:rgba(255,255,255,0.06)">标准 2.4</button>
@@ -413,7 +421,11 @@ function renderTabletCompanionHtml(token) {
       </div>
     </div>
     <div class="pop-row">
-      <span>长按 0.45s 自动变橡皮</span>
+      <span>末端停顿自动拉直线</span>
+      <button class="tbtn active" id="btnStraightenToggle" style="height:26px">已开启</button>
+    </div>
+    <div class="pop-row">
+      <span>起笔长按 0.45s 变橡皮</span>
       <button class="tbtn active" id="btnLongPressToggle" style="height:26px">已开启</button>
     </div>
     <div class="pop-row">
@@ -442,10 +454,11 @@ function renderTabletCompanionHtml(token) {
     </div>
   </div>
 
-  <!-- Dual-Layer World-Space Stage -->
+  <!-- Multi-Layer World-Space Stage (Paper + Ink + Hardware-Predicted Ink) -->
   <div class="stage">
     <canvas id="paperLayer" class="layer"></canvas>
     <canvas id="inkLayer" class="layer"></canvas>
+    <canvas id="predictLayer" class="layer"></canvas>
 
     <div class="alt-panel" id="panelUpload">
       <div class="card" style="text-align:center;align-items:center">
@@ -501,22 +514,57 @@ function toast(msg) {
 const appRoot = document.getElementById('appRoot');
 const paperCanvas = document.getElementById('paperLayer');
 const inkCanvas = document.getElementById('inkLayer');
+const predictCanvas = document.getElementById('predictLayer');
 const pCtx = paperCanvas.getContext('2d');
-const iCtx = inkCanvas.getContext('2d');
+const iCtx = inkCanvas.getContext('2d', { desynchronized: true }) || inkCanvas.getContext('2d');
+const prCtx = predictCanvas.getContext('2d', { desynchronized: true }) || predictCanvas.getContext('2d');
 const eraseRing = document.getElementById('eraseRing');
 const syncDot = document.getElementById('syncDot');
+let autoPalmNotified = false;
+let liveOffscreen = null;
+let liveOffCtx = null;
+
+// 1-Euro Adaptive Low-Pass Filter: eliminates slow-hand jitter while keeping 0ms lag on fast flicks!
+function createOneEuro(minCutoff, beta) {
+  let prevX = null, prevDx = 0, prevT = 0;
+  const alpha = (cutoff, dt) => {
+    const r = 2 * Math.PI * cutoff * dt;
+    return r / (r + 1);
+  };
+  return {
+    reset() { prevX = null; prevDx = 0; prevT = 0; },
+    filter(x, tSec) {
+      if (prevX === null) { prevX = x; prevDx = 0; prevT = tSec; return x; }
+      const dt = Math.max(0.002, Math.min(0.1, tSec - prevT));
+      prevT = tSec;
+      const dx = (x - prevX) / dt;
+      const aD = alpha(1.0, dt);
+      const edx = aD * dx + (1 - aD) * prevDx;
+      prevDx = edx;
+      const cutoff = minCutoff + beta * Math.abs(edx);
+      const a = alpha(cutoff, dt);
+      const out = a * x + (1 - a) * prevX;
+      prevX = out;
+      return out;
+    },
+  };
+}
+const filterX = createOneEuro(1.8, 0.022);
+const filterY = createOneEuro(1.8, 0.022);
 
 const PAPER_LABELS = { ruled: '横线纸', grid: '方格纸', dot: '点阵纸', white: '纯白纸', cream: '米黄横线', dark: '暗夜黑板' };
 
 let state = {
   mode: 'draw',
   tool: 'pen',
+  penStyle: 'fountain', // 'fountain' (calligraphy taper) | 'ballpoint' (crisp uniform math nib)
   eraserMode: 'stroke',
   longPressErase: true,
+  holdStraighten: true,
   autoFullscreen: true,
   palmRejection: false,
   paper: 'ruled',
-  paperSpacing: 44,     // generous default line/grid spacing (user-adjustable 24..76px!)
+  paperSpacing: 44,
   color: '#18181b',
   penWidth: 2.4,
   hiWidth: 16,
@@ -537,6 +585,8 @@ try {
     if (saved.paper && PAPER_LABELS[saved.paper]) state.paper = saved.paper;
     if (saved.paperSpacing) state.paperSpacing = Number(saved.paperSpacing) || 44;
     if (saved.penWidth) state.penWidth = Number(saved.penWidth) || 2.4;
+    if (saved.penStyle === 'fountain' || saved.penStyle === 'ballpoint') state.penStyle = saved.penStyle;
+    if (typeof saved.holdStraighten === 'boolean') state.holdStraighten = saved.holdStraighten;
     if (typeof saved.autoFullscreen === 'boolean') state.autoFullscreen = saved.autoFullscreen;
   }
 } catch {}
@@ -549,6 +599,8 @@ function saveLocal() {
       paper: state.paper,
       paperSpacing: state.paperSpacing,
       penWidth: state.penWidth,
+      penStyle: state.penStyle,
+      holdStraighten: state.holdStraighten,
       autoFullscreen: state.autoFullscreen,
       pageIdx: state.pageIdx,
       pages: state.pages.map(pg => ({ strokes: pg.strokes.slice(-500) })),
@@ -563,10 +615,15 @@ function resizeCanvases() {
   if (!rect.width || !rect.height) return;
   viewW = rect.width;
   viewH = rect.height;
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
-  paperCanvas.width = inkCanvas.width = Math.round(viewW * dpr);
-  paperCanvas.height = inkCanvas.height = Math.round(viewH * dpr);
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  paperCanvas.width = inkCanvas.width = predictCanvas.width = Math.round(viewW * dpr);
+  paperCanvas.height = inkCanvas.height = predictCanvas.height = Math.round(viewH * dpr);
   renderAll();
+}
+
+function clearPredictLayer() {
+  prCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  prCtx.clearRect(0, 0, viewW, viewH);
 }
 
 function screenToWorld(sx, sy) {
@@ -654,6 +711,76 @@ function effectiveInkColor(rawColor) {
   return rawColor;
 }
 
+// Unified Filled Tapered Ribbon Polygon Ink (Zero round-cap "sausage beads/knots"!)
+function drawRibbonPolygon(ctx, pts, baseWidth, color) {
+  const n = pts.length;
+  if (n < 2) return;
+  // Subdivide quadratic spline midpoints so tight handwriting curves stay razor-smooth
+  const spine = [];
+  spine.push([pts[0][0], pts[0][1], pts[0][2] != null ? pts[0][2] : 0.5]);
+  for (let i = 1; i < n - 1; i++) {
+    const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+    const ax = (p0[0] + p1[0]) * 0.5, ay = (p0[1] + p1[1]) * 0.5;
+    const bx = (p1[0] + p2[0]) * 0.5, by = (p1[1] + p2[1]) * 0.5;
+    const r0 = ((p0[2] || 0.5) + (p1[2] || 0.5)) * 0.5;
+    const r1 = p1[2] || 0.5;
+    const r2 = ((p1[2] || 0.5) + (p2[2] || 0.5)) * 0.5;
+    const dist = Math.hypot(bx - ax, by - ay);
+    const steps = dist > 6 ? 3 : 2;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps, omt = 1 - t;
+      const x = omt * omt * ax + 2 * omt * t * p1[0] + t * t * bx;
+      const y = omt * omt * ay + 2 * omt * t * p1[1] + t * t * by;
+      const pr = omt * omt * r0 + 2 * omt * t * r1 + t * t * r2;
+      spine.push([x, y, pr]);
+    }
+  }
+  const last = pts[n - 1];
+  spine.push([last[0], last[1], last[2] != null ? last[2] : 0.5]);
+
+  const m = spine.length;
+  const leftX = new Float32Array(m), leftY = new Float32Array(m);
+  const rightX = new Float32Array(m), rightY = new Float32Array(m);
+  const radii = new Float32Array(m);
+
+  for (let i = 0; i < m; i++) {
+    const prev = spine[i > 0 ? i - 1 : 0];
+    const next = spine[i < m - 1 ? i + 1 : m - 1];
+    let dx = next[0] - prev[0], dy = next[1] - prev[1];
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len; dy /= len;
+    const nx = -dy, ny = dx;
+
+    // Gentle calligraphy taper at entry & exit tips
+    let taper = 1;
+    if (m >= 6) {
+      if (i < 2) taper = 0.72 + (i / 2) * 0.28;
+      else if (i > m - 3) taper = 0.68 + ((m - 1 - i) / 2) * 0.32;
+    }
+    const pr = spine[i][2];
+    const rad = Math.max(0.32, (baseWidth * 0.5) * (0.58 + pr * 0.84) * taper);
+    radii[i] = rad;
+    leftX[i] = spine[i][0] + nx * rad;
+    leftY[i] = spine[i][1] + ny * rad;
+    rightX[i] = spine[i][0] - nx * rad;
+    rightY[i] = spine[i][1] - ny * rad;
+  }
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(leftX[0], leftY[0]);
+  for (let i = 1; i < m; i++) ctx.lineTo(leftX[i], leftY[i]);
+  // Rounded end cap
+  const endAng = Math.atan2(leftY[m - 1] - spine[m - 1][1], leftX[m - 1] - spine[m - 1][0]);
+  ctx.arc(spine[m - 1][0], spine[m - 1][1], radii[m - 1], endAng, endAng + Math.PI, true);
+  for (let i = m - 1; i >= 0; i--) ctx.lineTo(rightX[i], rightY[i]);
+  // Rounded start cap
+  const startAng = Math.atan2(rightY[0] - spine[0][1], rightX[0] - spine[0][0]);
+  ctx.arc(spine[0][0], spine[0][1], radii[0], startAng, startAng + Math.PI, true);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawSingleStroke(ctx, st) {
   const pts = st.pts;
   if (!pts || !pts.length) return;
@@ -666,8 +793,9 @@ function drawSingleStroke(ctx, st) {
     ctx.strokeStyle = 'rgba(0,0,0,1)';
     ctx.lineWidth = st.width;
   } else if (st.kind === 'highlighter') {
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 0.28;
+    // Draw BEHIND black ink (GoodNotes style) so equations never get washed out!
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.globalAlpha = 0.34;
     ctx.strokeStyle = st.color === '#18181b' ? '#facc15' : st.color;
     ctx.lineWidth = st.width;
   } else {
@@ -678,29 +806,20 @@ function drawSingleStroke(ctx, st) {
 
   if (pts.length === 1) {
     ctx.beginPath();
-    ctx.arc(pts[0][0], pts[0][1], Math.max(0.5, st.width / 2), 0, Math.PI * 2);
+    ctx.arc(pts[0][0], pts[0][1], Math.max(0.45, st.width / 2), 0, Math.PI * 2);
     ctx.fillStyle = ctx.strokeStyle;
     ctx.fill();
     ctx.restore();
     return;
   }
 
-  if (st.kind === 'pen' && pts[0].length >= 3) {
-    for (let i = 1; i < pts.length; i++) {
-      const p0 = pts[i - 1], p1 = pts[i];
-      const pr = ((p0[2] || 0.5) + (p1[2] || 0.5)) * 0.5;
-      ctx.lineWidth = Math.max(0.5, st.width * (0.55 + pr * 0.9));
-      ctx.beginPath();
-      if (i === 1) {
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.lineTo((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
-      } else {
-        const prev = pts[i - 2];
-        ctx.moveTo((prev[0] + p0[0]) / 2, (prev[1] + p0[1]) / 2);
-        ctx.quadraticCurveTo(p0[0], p0[1], (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
-      }
-      ctx.stroke();
-    }
+  if (st.kind === 'pen' && st.penStyle !== 'ballpoint' && !st.straight && pts[0].length >= 3) {
+    drawRibbonPolygon(ctx, pts, st.width, effectiveInkColor(st.color));
+  } else if (st.straight && pts.length === 2) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    ctx.lineTo(pts[1][0], pts[1][1]);
+    ctx.stroke();
   } else {
     ctx.beginPath();
     ctx.moveTo(pts[0][0], pts[0][1]);
@@ -713,6 +832,78 @@ function drawSingleStroke(ctx, st) {
     ctx.stroke();
   }
   ctx.restore();
+}
+
+// O(1) incremental segment draw during active 120Hz pen writing
+function drawIncrementalStroke(st, fromIdx) {
+  const pts = st && st.pts;
+  if (!pts || pts.length < 2) {
+    redrawInkLayer();
+    return;
+  }
+  if (st.kind === 'highlighter') {
+    redrawInkLayer();
+    return;
+  }
+  iCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  iCtx.save();
+  iCtx.translate(cam.x, cam.y);
+  iCtx.scale(cam.scale, cam.scale);
+  iCtx.lineCap = 'round';
+  iCtx.lineJoin = 'round';
+  if (st.kind === 'pixel-erase') {
+    iCtx.globalCompositeOperation = 'destination-out';
+    iCtx.strokeStyle = 'rgba(0,0,0,1)';
+    iCtx.lineWidth = st.width;
+  } else {
+    iCtx.globalCompositeOperation = 'source-over';
+    iCtx.strokeStyle = effectiveInkColor(st.color);
+    iCtx.lineWidth = st.width;
+  }
+  const start = Math.max(1, fromIdx);
+  for (let i = start; i < pts.length; i++) {
+    const p0 = pts[i - 1], p1 = pts[i];
+    if (st.kind === 'pen' && st.penStyle !== 'ballpoint' && p0.length >= 3) {
+      const pr = ((p0[2] || 0.5) + (p1[2] || 0.5)) * 0.5;
+      iCtx.lineWidth = Math.max(0.5, st.width * (0.58 + pr * 0.84));
+    }
+    iCtx.beginPath();
+    if (i === 1) {
+      iCtx.moveTo(p0[0], p0[1]);
+      iCtx.lineTo((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+    } else {
+      const prev = pts[i - 2];
+      iCtx.moveTo((prev[0] + p0[0]) / 2, (prev[1] + p0[1]) / 2);
+      iCtx.quadraticCurveTo(p0[0], p0[1], (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+    }
+    iCtx.stroke();
+  }
+  iCtx.restore();
+}
+
+// Transient hardware-predicted ink tail (~0ms visual stylus latency on Android/Chrome tablets!)
+function drawPredictedTail(st, predictedEvents) {
+  clearPredictLayer();
+  if (!st || st.kind !== 'pen' || !st.pts.length || !predictedEvents || !predictedEvents.length) return;
+  const last = st.pts[st.pts.length - 1];
+  prCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  prCtx.save();
+  prCtx.translate(cam.x, cam.y);
+  prCtx.scale(cam.scale, cam.scale);
+  prCtx.lineCap = 'round';
+  prCtx.lineJoin = 'round';
+  prCtx.strokeStyle = effectiveInkColor(st.color);
+  const pr = last[2] != null ? last[2] : 0.5;
+  prCtx.lineWidth = st.penStyle === 'ballpoint' ? st.width : Math.max(0.5, st.width * (0.58 + pr * 0.84));
+  prCtx.beginPath();
+  prCtx.moveTo(last[0], last[1]);
+  for (const pev of predictedEvents) {
+    const [psx, psy] = screenPtOf(pev);
+    const [pwx, pwy] = screenToWorld(psx, psy);
+    prCtx.lineTo(pwx, pwy);
+  }
+  prCtx.stroke();
+  prCtx.restore();
 }
 
 function redrawInkLayer() {
@@ -807,19 +998,67 @@ function maybeAutoFullscreen() {
   enterBrowserFullscreen(true);
 }
 
-// ===== Multi-Touch Pinch-Zoom + Pan + Stylus Writing + Long-Press Erase =====
-const activeTouches = new Map(); // pointerId -> { sx, sy }
+// ===== Multi-Touch Pinch-Zoom + 2/3-Finger Tap Undo/Redo + Stylus Writing + Hold-to-Straighten =====
+const activeTouches = new Map(); // pointerId -> { sx, sy, startSx, startSy }
 let pinchState = null;           // { dist, midSx, midSy, startScale, startCamX, startCamY }
 let panPointerId = null;         // 1-finger pan when palmRejection is ON
 let panLast = null;
+let multiTapStartAt = 0;
+let multiTapMaxCount = 0;
+let multiTapMoved = false;
 
 let drawPointerId = null;
 let curStroke = null;
 let longPressTimer = null;
+let straightenTimer = null;
+let lastSampleTime = 0;
 let tempErasing = false;
 let downScreenPt = null;
 let movedBeyondHold = false;
 let dirtyErase = false;
+
+function doUndoAction(showHint) {
+  const pg = curPage(); if (!pg.strokes.length) return;
+  pg.redo.push(pg.strokes.pop()); redrawInkLayer(); saveLocal();
+  triggerLiveSync(); scheduleIdleLosslessBackup();
+  if (showHint) toast('已撤销');
+}
+function doRedoAction(showHint) {
+  const pg = curPage(); if (!pg.redo.length) return;
+  pg.strokes.push(pg.redo.pop()); redrawInkLayer(); saveLocal();
+  triggerLiveSync(); scheduleIdleLosslessBackup();
+  if (showHint) toast('已重做');
+}
+
+function scheduleStraightenCheck() {
+  clearTimeout(straightenTimer);
+  if (!state.holdStraighten || !curStroke || curStroke.kind !== 'pen' || curStroke.straight) return;
+  straightenTimer = setTimeout(() => {
+    if (!curStroke || drawPointerId === null || curStroke.pts.length < 6) return;
+    const p0 = curStroke.pts[0];
+    const pN = curStroke.pts[curStroke.pts.length - 1];
+    const chord = Math.hypot(pN[0] - p0[0], pN[1] - p0[1]);
+    if (chord < 26 / cam.scale) return;
+    // Measure max perpendicular deviation — only snap strokes that resemble a line/axis!
+    let maxDev = 0;
+    for (let i = 1; i < curStroke.pts.length - 1; i++) {
+      const d = Math.sqrt(pointSegDistSq(curStroke.pts[i][0], curStroke.pts[i][1], p0[0], p0[1], pN[0], pN[1]));
+      if (d > maxDev) maxDev = d;
+    }
+    if (maxDev > Math.max(22 / cam.scale, chord * 0.24)) return;
+    // Gentle +-5 deg horizontal/vertical axis snapping for coordinate axes & fraction bars
+    let ex = pN[0], ey = pN[1];
+    const ang = Math.abs(Math.atan2(ey - p0[1], ex - p0[0]) * 180 / Math.PI);
+    if (ang < 5 || ang > 175) ey = p0[1];
+    else if (Math.abs(ang - 90) < 5) ex = p0[0];
+    curStroke.pts = [[p0[0], p0[1], 0.55], [ex, ey, 0.55]];
+    curStroke.straight = true;
+    clearPredictLayer();
+    redrawInkLayer();
+    if (navigator.vibrate) try { navigator.vibrate(14); } catch {}
+    toast('已自动拉直直线');
+  }, 420);
+}
 
 function closePopovers() {
   document.getElementById('toolPopover').classList.remove('open');
@@ -841,6 +1080,8 @@ function screenPtOf(e) {
 
 function cancelActiveDraw() {
   clearTimeout(longPressTimer);
+  clearTimeout(straightenTimer);
+  clearPredictLayer();
   hideEraseRing();
   // Remove tiny accidental dot if user placed 2nd finger immediately for pinch-zoom
   if (curStroke && curStroke.pts.length <= 4 && curPage().strokes[curPage().strokes.length - 1] === curStroke) {
@@ -877,9 +1118,15 @@ inkCanvas.addEventListener('pointerdown', (e) => {
 
   const [sx, sy] = screenPtOf(e);
 
-  // Track touch pointers for 2-finger pinch-zoom & pan (always works, even with palmRejection ON!)
+  // Track touch pointers for 2-finger pinch-zoom & 2/3-finger tap undo/redo!
   if (e.pointerType === 'touch') {
-    activeTouches.set(e.pointerId, { sx, sy });
+    if (activeTouches.size === 0) {
+      multiTapStartAt = performance.now();
+      multiTapMaxCount = 1;
+      multiTapMoved = false;
+    }
+    activeTouches.set(e.pointerId, { sx, sy, startSx: sx, startSy: sy });
+    if (activeTouches.size > multiTapMaxCount) multiTapMaxCount = activeTouches.size;
     if (activeTouches.size >= 2) {
       beginPinchIfTwoTouches();
       return;
@@ -893,6 +1140,13 @@ inkCanvas.addEventListener('pointerdown', (e) => {
   }
 
   if (pinchState || drawPointerId !== null) return;
+  // Auto-enable smart palm rejection the moment a real stylus touches the paper (1-finger pans, 2-finger zooms!)
+  if (e.pointerType === 'pen' && !state.palmRejection && !autoPalmNotified) {
+    autoPalmNotified = true;
+    state.palmRejection = true;
+    syncToolUI();
+    toast('已识别手写笔：自动防误触（单指拖动、双指缩放）');
+  }
   drawPointerId = e.pointerId;
   downScreenPt = [sx, sy];
   movedBeyondHold = false;
@@ -908,8 +1162,16 @@ inkCanvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  filterX.reset();
+  filterY.reset();
+  const nowSec = performance.now() / 1000;
+  lastSampleTime = nowSec;
+  filterX.filter(wx, nowSec);
+  filterY.filter(wy, nowSec);
+
   curStroke = {
     kind: state.tool === 'highlighter' ? 'highlighter' : 'pen',
+    penStyle: state.penStyle,
     color: state.color,
     width: (state.tool === 'highlighter' ? state.hiWidth : state.penWidth) / cam.scale,
     pts: [[wx, wy, pr]],
@@ -957,9 +1219,11 @@ inkCanvas.addEventListener('pointermove', (e) => {
   e.preventDefault();
   const [sx, sy] = screenPtOf(e);
 
-  // Handle 2-finger pinch-zoom + pan
+  // Handle 2-finger pinch-zoom + pan + tap-move detection
   if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
-    activeTouches.set(e.pointerId, { sx, sy });
+    const prevT = activeTouches.get(e.pointerId);
+    if (Math.hypot(sx - prevT.startSx, sy - prevT.startSy) > 13) multiTapMoved = true;
+    activeTouches.set(e.pointerId, { sx, sy, startSx: prevT.startSx, startSy: prevT.startSy });
     if (pinchState && activeTouches.size >= 2) {
       const pts = Array.from(activeTouches.values());
       const dist = Math.hypot(pts[1].sx - pts[0].sx, pts[1].sy - pts[0].sy) || 1;
@@ -989,6 +1253,8 @@ inkCanvas.addEventListener('pointermove', (e) => {
   const events = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : [e];
   const samples = events.length ? events : [e];
   let changed = false;
+  let fullRedrawNeeded = false;
+  const prevLen = curStroke ? curStroke.pts.length : 0;
 
   for (const ev of samples) {
     const [esx, esy] = screenPtOf(ev);
@@ -999,30 +1265,62 @@ inkCanvas.addEventListener('pointermove', (e) => {
       }
     }
     const [wx, wy] = screenToWorld(esx, esy);
-    const pr = (ev.pointerType === 'pen' && ev.pressure > 0 && ev.pressure <= 1) ? ev.pressure : 0.5;
+    const hasRealPressure = ev.pointerType === 'pen' && ev.pressure > 0 && ev.pressure <= 1 && Math.abs(ev.pressure - 0.5) > 0.005;
+    const rawPr = (ev.pointerType === 'pen' && ev.pressure > 0 && ev.pressure <= 1) ? ev.pressure : 0.5;
 
     if (state.tool === 'eraser' || tempErasing) {
       const screenRad = Math.max(8, state.eraserWidth * 0.65);
       showEraseRing(ev.clientX, ev.clientY, screenRad);
       if (state.eraserMode === 'stroke') {
-        if (eraseWholeStrokesAtWorld(wx, wy, screenRad / cam.scale)) { dirtyErase = true; changed = true; }
+        if (eraseWholeStrokesAtWorld(wx, wy, screenRad / cam.scale)) { dirtyErase = true; changed = true; fullRedrawNeeded = true; }
       } else if (curStroke) {
         curStroke.pts.push([wx, wy]);
         dirtyErase = true;
         changed = true;
       }
     } else if (curStroke) {
+      if (curStroke.straight) {
+        // After snapping to a straight line, dragging the tip continues adjusting endpoint smoothly!
+        let ex = wx, ey = wy;
+        const p0 = curStroke.pts[0];
+        const ang = Math.abs(Math.atan2(ey - p0[1], ex - p0[0]) * 180 / Math.PI);
+        if (ang < 5 || ang > 175) ey = p0[1];
+        else if (Math.abs(ang - 90) < 5) ex = p0[0];
+        curStroke.pts[1] = [ex, ey, 0.55];
+        changed = true;
+        fullRedrawNeeded = true;
+        continue;
+      }
       const last = curStroke.pts[curStroke.pts.length - 1];
-      const minWorldStep = 1.2 / cam.scale;
-      if (!last || Math.hypot(wx - last[0], wy - last[1]) >= minWorldStep) {
-        curStroke.pts.push([wx, wy, pr]);
+      const minWorldStep = 0.9 / cam.scale;
+      const dist = last ? Math.hypot(wx - last[0], wy - last[1]) : 99;
+      if (!last || dist >= minWorldStep) {
+        const tSec = (ev.timeStamp || performance.now()) / 1000;
+        const dt = Math.max(0.004, tSec - lastSampleTime);
+        lastSampleTime = tSec;
+        const fx = filterX.filter(wx, tSec);
+        const fy = filterY.filter(wy, tSec);
+        // Natural velocity + pressure ink modulation (faster flicks taper cleanly like a real fountain pen!)
+        const speedPxPerMs = (dist * cam.scale) / (dt * 1000);
+        const velPr = Math.max(0.24, Math.min(0.86, 0.72 - speedPxPerMs * 0.22));
+        const targetPr = hasRealPressure ? (rawPr * 0.78 + velPr * 0.22) : velPr;
+        const smoothPr = last && last.length >= 3 ? (last[2] * 0.58 + targetPr * 0.42) : targetPr;
+        curStroke.pts.push([fx, fy, smoothPr]);
         changed = true;
       }
     }
   }
 
   if (changed) {
-    redrawInkLayer();
+    if (fullRedrawNeeded || !curStroke) {
+      clearPredictLayer();
+      redrawInkLayer();
+    } else {
+      drawIncrementalStroke(curStroke, prevLen);
+      const predicted = (typeof e.getPredictedEvents === 'function') ? e.getPredictedEvents() : null;
+      drawPredictedTail(curStroke, predicted);
+    }
+    if (movedBeyondHold && curStroke && !curStroke.straight) scheduleStraightenCheck();
     // REAL-TIME MID-STROKE LIVE SYNC!
     triggerLiveSync();
   }
@@ -1033,17 +1331,26 @@ function finishPointer(e) {
     activeTouches.delete(e.pointerId);
     if (activeTouches.size < 2) pinchState = null;
     if (panPointerId === e.pointerId) { panPointerId = null; panLast = null; }
+    // GoodNotes/Procreate multi-finger quick tap: 2-finger = Undo, 3-finger = Redo!
+    if (activeTouches.size === 0 && !multiTapMoved && (performance.now() - multiTapStartAt) < 280) {
+      if (multiTapMaxCount === 2) { doUndoAction(true); multiTapMaxCount = 0; return; }
+      if (multiTapMaxCount >= 3) { doRedoAction(true); multiTapMaxCount = 0; return; }
+    }
   }
   if (drawPointerId !== e.pointerId) return;
   clearTimeout(longPressTimer);
+  clearTimeout(straightenTimer);
+  clearPredictLayer();
   hideEraseRing();
   const hadAction = Boolean(curStroke || dirtyErase);
   curStroke = null;
   tempErasing = false;
   drawPointerId = null;
   if (hadAction) {
+    // Crisp final unified ribbon polygon render (eliminates any transient stroke segment joints!)
+    redrawInkLayer();
     saveLocal();
-    // Instant lightweight binary JPEG sync (~25KB, ~15ms); debounce heavy lossless PNG until writing pauses!
+    // Instant lightweight binary WebP sync; debounce lossless PNG until writing pauses!
     triggerLiveSync();
     scheduleIdleLosslessBackup();
   }
@@ -1082,17 +1389,23 @@ function scheduleIdleLosslessBackup() {
 }
 
 function exportLiveBlob(cb) {
-  const out = document.createElement('canvas');
   const scale = Math.min(1, 1920 / Math.max(1, paperCanvas.width));
-  out.width = Math.max(1, Math.round(paperCanvas.width * scale));
-  out.height = Math.max(1, Math.round(paperCanvas.height * scale));
-  const octx = out.getContext('2d');
-  octx.drawImage(paperCanvas, 0, 0, out.width, out.height);
-  octx.drawImage(inkCanvas, 0, 0, out.width, out.height);
-  if (typeof out.toBlob === 'function') {
-    out.toBlob((blob) => {
+  const tw = Math.max(1, Math.round(paperCanvas.width * scale));
+  const th = Math.max(1, Math.round(paperCanvas.height * scale));
+  if (!liveOffscreen) {
+    liveOffscreen = document.createElement('canvas');
+    liveOffCtx = liveOffscreen.getContext('2d');
+  }
+  if (liveOffscreen.width !== tw || liveOffscreen.height !== th) {
+    liveOffscreen.width = tw;
+    liveOffscreen.height = th;
+  }
+  liveOffCtx.drawImage(paperCanvas, 0, 0, tw, th);
+  liveOffCtx.drawImage(inkCanvas, 0, 0, tw, th);
+  if (typeof liveOffscreen.toBlob === 'function') {
+    liveOffscreen.toBlob((blob) => {
       if (blob && blob.type === 'image/webp' && blob.size > 0) return cb(blob, 'image/webp');
-      out.toBlob((jb) => cb(jb, 'image/jpeg'), 'image/jpeg', 0.92);
+      liveOffscreen.toBlob((jb) => cb(jb, 'image/jpeg'), 'image/jpeg', 0.92);
     }, 'image/webp', 0.92);
   } else {
     cb(null, 'image/jpeg');
@@ -1277,8 +1590,12 @@ function syncToolUI() {
   document.getElementById('toolEraser').classList.toggle('active', state.tool === 'eraser');
   document.getElementById('penSizeBadge').textContent = state.penWidth.toFixed(1);
   document.getElementById('btnPalm').classList.toggle('active', state.palmRejection);
+  document.getElementById('penFountain').classList.toggle('active', state.penStyle === 'fountain');
+  document.getElementById('penBallpoint').classList.toggle('active', state.penStyle === 'ballpoint');
   document.getElementById('erStroke').classList.toggle('active', state.eraserMode === 'stroke');
   document.getElementById('erPixel').classList.toggle('active', state.eraserMode === 'pixel');
+  document.getElementById('btnStraightenToggle').textContent = state.holdStraighten ? '已开启' : '已关闭';
+  document.getElementById('btnStraightenToggle').classList.toggle('active', state.holdStraighten);
   document.getElementById('btnLongPressToggle').textContent = state.longPressErase ? '已开启' : '已关闭';
   document.getElementById('btnLongPressToggle').classList.toggle('active', state.longPressErase);
   document.getElementById('btnAutoFsToggle').textContent = state.autoFullscreen ? '已开启' : '已关闭';
@@ -1299,6 +1616,7 @@ function openToolPopover(kind) {
   const val = isEr ? state.eraserWidth : (isHi ? state.hiWidth : state.penWidth);
   sizeSlider.value = String(val);
   updateSliderPreview(val, kind);
+  document.getElementById('penStyleRow').style.display = (!isEr && !isHi) ? 'flex' : 'none';
   document.getElementById('penPresetRow').style.display = (!isEr && !isHi) ? 'flex' : 'none';
   document.getElementById('eraserModeRow').style.display = isEr ? 'flex' : 'none';
   toolPopover.classList.add('open');
@@ -1353,8 +1671,11 @@ document.querySelectorAll('.swatch').forEach(sw => {
     syncToolUI(); updateSliderPreview(state.penWidth, state.tool);
   });
 });
+document.getElementById('penFountain').addEventListener('click', () => { state.penStyle = 'fountain'; syncToolUI(); saveLocal(); });
+document.getElementById('penBallpoint').addEventListener('click', () => { state.penStyle = 'ballpoint'; syncToolUI(); saveLocal(); });
 document.getElementById('erStroke').addEventListener('click', () => { state.eraserMode = 'stroke'; syncToolUI(); });
 document.getElementById('erPixel').addEventListener('click', () => { state.eraserMode = 'pixel'; syncToolUI(); });
+document.getElementById('btnStraightenToggle').addEventListener('click', () => { state.holdStraighten = !state.holdStraighten; syncToolUI(); saveLocal(); });
 document.getElementById('btnLongPressToggle').addEventListener('click', () => { state.longPressErase = !state.longPressErase; syncToolUI(); });
 document.getElementById('btnAutoFsToggle').addEventListener('click', () => { state.autoFullscreen = !state.autoFullscreen; syncToolUI(); saveLocal(); });
 
@@ -1390,14 +1711,8 @@ document.getElementById('btnExitImmersive').addEventListener('click', () => {
 });
 
 // Undo / Redo / Clear / Pages
-document.getElementById('btnUndo').addEventListener('click', () => {
-  const pg = curPage(); if (!pg.strokes.length) return;
-  pg.redo.push(pg.strokes.pop()); redrawInkLayer(); saveLocal(); pushFinalFrame(false);
-});
-document.getElementById('btnRedo').addEventListener('click', () => {
-  const pg = curPage(); if (!pg.redo.length) return;
-  pg.strokes.push(pg.redo.pop()); redrawInkLayer(); saveLocal(); pushFinalFrame(false);
-});
+document.getElementById('btnUndo').addEventListener('click', () => doUndoAction(false));
+document.getElementById('btnRedo').addEventListener('click', () => doRedoAction(false));
 document.getElementById('btnClear').addEventListener('click', () => {
   if (!curPage().strokes.length) return;
   curPage().redo = [...curPage().strokes]; curPage().strokes = [];
