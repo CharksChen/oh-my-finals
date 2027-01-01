@@ -10,17 +10,21 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PANEL_ID = 'oh-my-finals';
-    const STYLE_TAG_ID = 'dsh-oh-my-finals-styles-v14';
+    const STYLE_TAG_ID = 'dsh-oh-my-finals-styles-v15';
     const KATEX_CSS_ID = 'dsh-oh-my-finals-katex-css';
     const KATEX_JS_ID = 'dsh-oh-my-finals-katex-js';
     const API_BASE = '/api/oh-my-finals';
     const USER_PROMPT_MARKER = '<!--OMF_USER-->';
     const PREFS_STORAGE_KEY = 'dsh_omf_prefs_v1';
     const SESSION_STORAGE_KEY = 'dsh_omf_sessions_v1';
+    const AI_DRAWER_MIN_WIDTH = 300;
+    const AI_DRAWER_DEFAULT_WIDTH = 368;
+    const AI_DRAWER_MAX_WIDTH = 900;
+    const AI_DRAWER_MAIN_MIN_WIDTH = 320;
 
     // Shared reactive preferences store (synced across 刷题 panel, Main Chat actions & DSH Native Settings tab!)
     const omfPrefs = (() => {
-      const defaults = { sidebarMode: 'hover', instantGradeDefault: true, autoOpenOnLaunch: true, activeCourseSlug: 'coa' };
+      const defaults = { sidebarMode: 'hover', instantGradeDefault: true, autoOpenOnLaunch: true, activeCourseSlug: 'coa', aiDrawerWidth: AI_DRAWER_DEFAULT_WIDTH };
       let state = { ...defaults };
       try {
         const raw = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) || 'null');
@@ -1559,9 +1563,10 @@ body:not([data-ds-dark-theme]) .omf-cf-sep { background: rgba(0, 0, 0, 0.12); }
 
 /* ===== Redesigned In-Page Right AI Tutor Sidebar (Native DeepSeek / Cursor / Claude Aesthetic) ===== */
 .omf-ai-drawer {
-  width: 368px;
-  min-width: 330px;
-  max-width: 42vw;
+  position: relative;
+  width: var(--omf-ai-width, 368px);
+  min-width: 300px;
+  max-width: min(900px, calc(100% - 320px));
   background: var(--omf-bg);
   border-left: 1px solid var(--omf-border);
   display: flex;
@@ -1569,6 +1574,44 @@ body:not([data-ds-dark-theme]) .omf-cf-sep { background: rgba(0, 0, 0, 0.12); }
   min-height: 0;
   flex-shrink: 0;
   overflow: hidden;
+}
+.omf-ai-resizer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  z-index: 25;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.omf-ai-resizer-grip {
+  width: 3px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--omf-border-strong);
+  opacity: 0.5;
+  transition: opacity 0.15s ease, background 0.15s ease, height 0.15s ease;
+}
+.omf-ai-resizer:hover .omf-ai-resizer-grip,
+.omf-ai-resizer:focus-visible .omf-ai-resizer-grip,
+.omf-ai-resizer.dragging .omf-ai-resizer-grip {
+  opacity: 1;
+  height: 64px;
+  background: var(--omf-brand);
+}
+.omf-ai-resizer:focus-visible .omf-ai-resizer-grip {
+  box-shadow: 0 0 0 3px var(--omf-hover);
+}
+body.omf-ai-resizing,
+body.omf-ai-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
 }
 .omf-ai-head {
   height: 44px;
@@ -4954,6 +4997,93 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const pendingQuestion = aiState.pendingQuestion || null;
       const recentSessions = Array.isArray(aiState.recentSessions) ? aiState.recentSessions : [];
 
+      // ===== Resizable AI Tutor Drawer (drag left edge, keyboard arrows, persisted in omfPrefs) =====
+      const drawerRef = useRef(null);
+      const resizeCleanupRef = useRef(null);
+      const [drawerWidth, setDrawerWidth] = useState(() => {
+        const raw = Number(omfPrefs.get().aiDrawerWidth);
+        const n = Number.isFinite(raw) && raw > 0 ? raw : AI_DRAWER_DEFAULT_WIDTH;
+        return Math.min(AI_DRAWER_MAX_WIDTH, Math.max(AI_DRAWER_MIN_WIDTH, Math.round(n)));
+      });
+      const [resizingDrawer, setResizingDrawer] = useState(false);
+
+      const getMaxDrawerWidth = () => {
+        const host = drawerRef.current && drawerRef.current.parentElement;
+        const hostW = host ? host.getBoundingClientRect().width : (typeof window !== 'undefined' ? window.innerWidth : (AI_DRAWER_MAX_WIDTH + AI_DRAWER_MAIN_MIN_WIDTH));
+        return Math.max(AI_DRAWER_MIN_WIDTH, Math.min(AI_DRAWER_MAX_WIDTH, Math.floor(hostW - AI_DRAWER_MAIN_MIN_WIDTH)));
+      };
+      const commitDrawerWidth = (value) => {
+        const maxW = getMaxDrawerWidth();
+        const next = Math.round(Math.min(maxW, Math.max(AI_DRAWER_MIN_WIDTH, value)));
+        setDrawerWidth(next);
+        omfPrefs.set({ aiDrawerWidth: next });
+      };
+      const startDrawerResize = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const el = drawerRef.current;
+        if (!el) return;
+        e.preventDefault();
+        if (resizeCleanupRef.current) resizeCleanupRef.current();
+        const pointerId = e.pointerId;
+        const startX = e.clientX;
+        const maxW = getMaxDrawerWidth();
+        const startWidth = Math.min(maxW, Math.max(AI_DRAWER_MIN_WIDTH, el.getBoundingClientRect().width));
+        let latest = Math.round(startWidth);
+        const handle = e.currentTarget;
+        try { if (handle && typeof handle.setPointerCapture === 'function' && pointerId !== undefined) handle.setPointerCapture(pointerId); } catch {}
+        setResizingDrawer(true);
+        el.style.setProperty('--omf-ai-width', latest + 'px');
+        document.body.classList.add('omf-ai-resizing');
+        const onMove = (ev) => {
+          if (pointerId !== undefined && ev.pointerId !== undefined && ev.pointerId !== pointerId) return;
+          if (ev.cancelable) ev.preventDefault();
+          const delta = startX - ev.clientX; // dragging the left edge leftwards widens the drawer
+          latest = Math.round(Math.min(maxW, Math.max(AI_DRAWER_MIN_WIDTH, startWidth + delta)));
+          el.style.setProperty('--omf-ai-width', latest + 'px');
+        };
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          window.removeEventListener('blur', onUp);
+          document.body.classList.remove('omf-ai-resizing');
+          try { if (handle && typeof handle.releasePointerCapture === 'function' && pointerId !== undefined && handle.hasPointerCapture && handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId); } catch {}
+          resizeCleanupRef.current = null;
+        };
+        const onUp = (ev) => {
+          if (ev && ev.pointerId !== undefined && pointerId !== undefined && ev.pointerId !== pointerId) return;
+          cleanup();
+          setResizingDrawer(false);
+          setDrawerWidth(latest);
+          omfPrefs.set({ aiDrawerWidth: latest });
+        };
+        resizeCleanupRef.current = cleanup;
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        window.addEventListener('blur', onUp);
+      };
+      const nudgeDrawerWidth = (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          const step = e.shiftKey ? 48 : 16;
+          const current = drawerRef.current ? drawerRef.current.getBoundingClientRect().width : drawerWidth;
+          commitDrawerWidth(current + (e.key === 'ArrowLeft' ? step : -step));
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          commitDrawerWidth(AI_DRAWER_MIN_WIDTH);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          commitDrawerWidth(getMaxDrawerWidth());
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          commitDrawerWidth(AI_DRAWER_DEFAULT_WIDTH);
+        }
+      };
+      useEffect(() => {
+        return () => { if (resizeCleanupRef.current) resizeCleanupRef.current(); };
+      }, []);
+
       useEffect(() => {
         setUqSelections({});
         setUqCustom({});
@@ -4992,7 +5122,27 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         onAnswerQuestion(answers);
       };
 
-      return h('aside', { className: 'omf-ai-drawer', 'aria-label': 'AI 助教右栏' },
+      return h('aside', {
+        ref: drawerRef,
+        className: 'omf-ai-drawer' + (resizingDrawer ? ' resizing' : ''),
+        'aria-label': 'AI 助教右栏',
+        style: { '--omf-ai-width': drawerWidth + 'px' },
+      },
+        h('div', {
+          className: 'omf-ai-resizer' + (resizingDrawer ? ' dragging' : ''),
+          role: 'separator',
+          'aria-orientation': 'vertical',
+          'aria-label': '调整 AI 助教栏宽度',
+          'aria-valuemin': AI_DRAWER_MIN_WIDTH,
+          'aria-valuemax': AI_DRAWER_MAX_WIDTH,
+          'aria-valuenow': Math.round(drawerWidth),
+          'aria-valuetext': Math.round(drawerWidth) + ' 像素',
+          tabIndex: 0,
+          title: '拖动调整宽度；双击恢复默认；方向键微调（Shift 加速）',
+          onPointerDown: startDrawerResize,
+          onDoubleClick: () => commitDrawerWidth(AI_DRAWER_DEFAULT_WIDTH),
+          onKeyDown: nudgeDrawerWidth,
+        }, h('span', { className: 'omf-ai-resizer-grip' })),
         // Minimalist 44px Header with Persistent Study Session History Switcher
         h('div', { className: 'omf-ai-head' },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 } },
