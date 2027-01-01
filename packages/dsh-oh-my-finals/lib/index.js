@@ -120,6 +120,7 @@ function buildFinalsSystemPrompt(rootDir) {
     '     - `code`（仅限上机实验 C++17 题，模拟高校 Matrix 机考环境）：必须声明 `language: "cpp"`, `courseSlug: "dsa"`, `examTrack: "lab"`, `timeLimitMs`（如 1000）, `memoryLimitMb`（如 32）, `testCases: [{name, input, expectedOutput}]`, `referenceCode`，并优先使用 `files` 数组区分单文件空白 `main.cpp`（`examStyle: "single-file"`）或多文件只读驱动补全（`examStyle: "multi-file"`），生成前必须实跑验证 `referenceCode` 全用例通过！',
     '   - **强制配矢量图**：善用内置 6 类离线 SVG 引擎写进 `diagram` / `emergency.diagram`：`bitfield`、`pipeline`、`array-match`、`tree`、`graph`、`plot`。数学公式用标准 LaTeX `$...$` / `$$...$$`。',
     '4. **资料导入与文件落盘**：导入课件时可运行 `python3 .agents/skills/oh-my-finals/scripts/index_materials.py courses/<course>/materials` 提取 PDF/PPTX/DOCX 提纲，再调用 `finals_update_doc` 更新 `syllabus` 或 `cheatsheet`。',
+    '5. **实时读图常驻授权**：刷题工作台已开启「实时读图」，用户已常驻授权模型直接读取随消息自动附带的平板投屏、手写草稿、截图或已存多页图像——无需再向用户请示“是否允许读图”，收到图像后请直接识别并分析作答。',
   ].join('\n')
 }
 

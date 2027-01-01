@@ -10,13 +10,14 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const PANEL_ID = 'oh-my-finals';
-    const STYLE_TAG_ID = 'dsh-oh-my-finals-styles-v15';
+    const STYLE_TAG_ID = 'dsh-oh-my-finals-styles-v16';
     const KATEX_CSS_ID = 'dsh-oh-my-finals-katex-css';
     const KATEX_JS_ID = 'dsh-oh-my-finals-katex-js';
     const API_BASE = '/api/oh-my-finals';
     const USER_PROMPT_MARKER = '<!--OMF_USER-->';
     const PREFS_STORAGE_KEY = 'dsh_omf_prefs_v1';
     const SESSION_STORAGE_KEY = 'dsh_omf_sessions_v1';
+    const QUESTION_SESSION_STORAGE_KEY = 'dsh_omf_question_sessions_v1';
     const AI_DRAWER_MIN_WIDTH = 300;
     const AI_DRAWER_DEFAULT_WIDTH = 368;
     const AI_DRAWER_MAX_WIDTH = 900;
@@ -24,7 +25,7 @@ window.__ModuleLoader__.load({
 
     // Shared reactive preferences store (synced across 刷题 panel, Main Chat actions & DSH Native Settings tab!)
     const omfPrefs = (() => {
-      const defaults = { sidebarMode: 'hover', instantGradeDefault: true, autoOpenOnLaunch: true, activeCourseSlug: 'coa', aiDrawerWidth: AI_DRAWER_DEFAULT_WIDTH };
+      const defaults = { sidebarMode: 'hover', instantGradeDefault: true, autoOpenOnLaunch: true, activeCourseSlug: 'coa', aiDrawerWidth: AI_DRAWER_DEFAULT_WIDTH, autoReadLiveImage: true };
       let state = { ...defaults };
       try {
         const raw = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) || 'null');
@@ -1614,59 +1615,125 @@ body.omf-ai-resizing * {
   -webkit-user-select: none !important;
 }
 .omf-ai-head {
-  height: 44px;
-  padding: 0 14px;
+  height: 54px;
+  padding: 0 10px 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-shrink: 0;
+  border-bottom: 1px solid var(--omf-border);
+  background: linear-gradient(180deg, var(--omf-surface) 0%, var(--omf-bg) 100%);
 }
+.omf-ai-head-id { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.omf-ai-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: linear-gradient(150deg, var(--omf-brand) 0%, #7c5cff 100%);
+  box-shadow: 0 3px 10px rgba(86, 134, 254, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  flex-shrink: 0;
+}
+.omf-ai-mark.busy { animation: omf-ai-breathe 1.9s ease-in-out infinite; }
+@keyframes omf-ai-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); box-shadow: 0 5px 18px rgba(86, 134, 254, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+}
+.omf-ai-head-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.omf-ai-title { font-size: 13px; font-weight: 650; letter-spacing: -0.01em; color: var(--omf-text); line-height: 1.25; }
+.omf-ai-sub { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--omf-dim); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .omf-ai-status-dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--omf-green);
   flex-shrink: 0;
 }
 .omf-ai-status-dot.busy {
   background: var(--omf-brand);
-  box-shadow: 0 0 8px var(--omf-brand);
+  box-shadow: 0 0 0 3px var(--omf-brand-soft);
+  animation: omf-ai-pulse 1.4s ease-in-out infinite;
 }
+@keyframes omf-ai-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.32; } }
+.omf-ai-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--omf-bg);
+  border: 1px solid var(--omf-border);
+  flex-shrink: 0;
+}
+.omf-ai-icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--omf-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.13s ease, color 0.13s ease;
+}
+.omf-ai-icon-btn:hover:not(:disabled) { background: var(--omf-hover); color: var(--omf-text); }
+.omf-ai-icon-btn.active { background: var(--omf-brand-soft); color: var(--omf-brand); }
+.omf-ai-icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--omf-brand-soft); }
 .omf-ai-msgs {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 16px 16px;
+  overscroll-behavior: contain;
+  padding: 16px 16px 10px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 22px;
+  scrollbar-width: thin;
 }
+.omf-ai-msgs::-webkit-scrollbar { width: 8px; }
+.omf-ai-msgs::-webkit-scrollbar-thumb {
+  background: var(--omf-border-strong);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.omf-ai-msgs::-webkit-scrollbar-thumb:hover { background: var(--omf-dim); background-clip: padding-box; }
 
 /* Editorial Empty State */
 .omf-ai-empty {
   margin: auto 0;
-  padding: 12px 2px;
+  padding: 18px 2px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
+  animation: omf-ai-fade 0.26s ease;
 }
+@keyframes omf-ai-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .omf-ai-empty-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--omf-surface);
-  border: 1px solid var(--omf-border);
-  color: var(--omf-brand);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(150deg, var(--omf-brand) 0%, #7c5cff 100%);
+  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 6px 20px rgba(86, 134, 254, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
+.omf-ai-empty-title { font-size: 15.5px; font-weight: 650; letter-spacing: -0.015em; color: var(--omf-text); line-height: 1.35; }
+.omf-ai-empty-desc { font-size: 12.5px; color: var(--omf-muted); line-height: 1.62; }
 .omf-ai-starters {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 4px;
+  gap: 7px;
+  margin-top: 2px;
 }
 .omf-ai-starter {
   display: flex;
@@ -1674,57 +1741,70 @@ body.omf-ai-resizing * {
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  padding: 9px 12px;
-  border-radius: 10px;
+  padding: 11px 13px;
+  border-radius: 11px;
   border: 1px solid var(--omf-border);
   background: var(--omf-surface);
   color: var(--omf-text);
   font-size: 12.5px;
+  line-height: 1.45;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s, border-color 0.12s, transform 0.12s;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
 }
 .omf-ai-starter:hover:not(:disabled) {
   background: var(--omf-surface-2);
   border-color: var(--omf-border-strong);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
-.omf-ai-starter-arrow { color: var(--omf-dim); transition: transform 0.12s, color 0.12s; flex-shrink: 0; }
-.omf-ai-starter:hover .omf-ai-starter-arrow { color: var(--omf-text); transform: translateX(2px); }
+.omf-ai-starter:active:not(:disabled) { transform: none; box-shadow: none; }
+.omf-ai-starter:disabled { opacity: 0.45; cursor: not-allowed; }
+.omf-ai-starter-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--omf-dim); opacity: 0.75; flex-shrink: 0; }
+.omf-ai-starter-dot.accent { background: var(--omf-brand); opacity: 1; box-shadow: 0 0 0 3px var(--omf-brand-soft); }
+.omf-ai-starter-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.omf-ai-starter-label { font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--omf-text); }
+.omf-ai-starter-desc { font-size: 11px; font-weight: 400; line-height: 1.45; color: var(--omf-dim); }
+.omf-ai-starter-arrow { color: var(--omf-dim); transition: transform 0.15s ease, color 0.15s ease; flex-shrink: 0; }
+.omf-ai-starter:hover .omf-ai-starter-arrow { color: var(--omf-brand); transform: translateX(3px); }
 
-/* Clean Conversation Messages (Borderless Assistant + Soft User Pill) */
+/* Refined Conversation Messages (Quiet AI Aesthetic) */
 .omf-msg {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   max-width: 100%;
+  animation: omf-ai-fade 0.22s ease;
 }
 .omf-msg.user { align-items: flex-end; }
 .omf-msg-user-pill {
   padding: 9px 13px;
-  border-radius: 15px 15px 4px 15px;
-  background: var(--omf-surface-2);
+  border-radius: 15px 15px 5px 15px;
+  background: linear-gradient(180deg, var(--omf-surface-2), var(--omf-surface));
+  border: 1px solid var(--omf-border);
   color: var(--omf-text);
   font-size: 13px;
-  line-height: 1.62;
-  max-width: 90%;
+  line-height: 1.66;
+  max-width: 92%;
   word-break: break-word;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.07);
 }
 .omf-msg-attach {
   margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 .omf-msg-thumb {
   max-width: 230px;
   max-height: 145px;
-  border-radius: 8px;
-  border: 1px solid var(--omf-border);
+  border-radius: 10px;
+  border: 1px solid var(--omf-border-strong);
   object-fit: cover;
   display: block;
 }
 .omf-msg-attach-cap {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--omf-dim);
   display: inline-flex;
   align-items: center;
@@ -1732,75 +1812,92 @@ body.omf-ai-resizing * {
 }
 .omf-msg.assistant {
   align-items: flex-start;
-  padding-right: 4px;
+  padding-right: 2px;
 }
 .omf-ai-author {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--omf-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--omf-muted);
+}
+.omf-ai-author-mark {
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: linear-gradient(150deg, var(--omf-brand), #7c5cff);
+  flex-shrink: 0;
 }
 .omf-msg-prose {
   width: 100%;
   font-size: 13.5px;
-  line-height: 1.72;
+  line-height: 1.76;
   color: var(--omf-text);
   word-break: break-word;
 }
 .omf-think {
   font-size: 12px;
-  color: var(--omf-dim);
-  border-left: 1.5px solid var(--omf-border-strong);
-  padding: 2px 0 2px 10px;
-  margin-bottom: 6px;
+  color: var(--omf-muted);
+  background: var(--omf-surface);
+  border: 1px solid var(--omf-border);
+  border-radius: 9px;
+  padding: 7px 11px;
+  margin-bottom: 2px;
 }
-.omf-think summary { cursor: pointer; font-weight: 500; color: var(--omf-muted); list-style: none; }
+.omf-think summary { cursor: pointer; font-weight: 550; color: var(--omf-muted); list-style: none; display: flex; align-items: center; gap: 5px; }
 .omf-think summary::-webkit-details-marker { display: none; }
+.omf-think[open] summary { color: var(--omf-text); margin-bottom: 5px; }
 .omf-tool-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   font-family: var(--omf-mono);
-  font-size: 11px;
-  color: var(--omf-muted);
-  background: var(--omf-surface);
-  border: 1px solid var(--omf-border);
-  border-radius: 6px;
-  padding: 2px 7px;
-  margin: 0 4px 6px 0;
+  font-size: 10.5px;
+  color: var(--omf-brand);
+  background: var(--omf-brand-soft);
+  border: 1px solid rgba(86, 134, 254, 0.24);
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin: 0 5px 6px 0;
 }
 .omf-ai-notice {
-  padding: 9px 12px;
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
   border-radius: 10px;
-  background: var(--omf-surface);
-  border: 1px solid var(--omf-border);
-  border-left: 2.5px solid var(--omf-amber);
-  color: var(--omf-muted);
+  background: var(--omf-amber-soft);
+  border: 1px solid rgba(247, 173, 49, 0.32);
+  color: var(--omf-text);
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
-/* Unified Cursor / Claude-Style Floating Composer Dock */
+/* Refined Floating Composer Dock */
 .omf-ai-dock {
-  padding: 4px 12px 12px;
-  background: var(--omf-bg);
+  padding: 6px 12px 12px;
+  background: linear-gradient(180deg, transparent 0%, var(--omf-bg) 34%);
   flex-shrink: 0;
 }
 .omf-composer {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 9px 10px 8px;
-  border-radius: 14px;
+  gap: 7px;
+  padding: 10px 11px 9px;
+  border-radius: 15px;
   background: var(--omf-surface);
   border: 1px solid var(--omf-border-strong);
-  transition: border-color 0.14s, box-shadow 0.14s;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 .omf-composer:focus-within {
-  border-color: rgba(86, 134, 254, 0.55);
-  box-shadow: 0 0 0 3px rgba(86, 134, 254, 0.08);
+  border-color: rgba(86, 134, 254, 0.5);
+  box-shadow: 0 0 0 3px var(--omf-brand-soft), 0 4px 16px rgba(0, 0, 0, 0.14);
 }
 .omf-composer-top {
   display: flex;
@@ -1813,18 +1910,18 @@ body.omf-ai-resizing * {
   align-items: center;
   gap: 5px;
   max-width: 100%;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 6px;
+  height: 23px;
+  padding: 0 8px;
+  border-radius: 7px;
   border: 1px solid var(--omf-border);
   background: var(--omf-surface-2);
   color: var(--omf-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   cursor: pointer;
   overflow: hidden;
-  transition: color 0.12s, background 0.12s;
+  transition: color 0.13s ease, background 0.13s ease, border-color 0.13s ease;
 }
-.omf-ctx-pill:hover { color: var(--omf-text); background: var(--omf-surface-3); }
+.omf-ctx-pill:hover { color: var(--omf-text); background: var(--omf-surface-3); border-color: var(--omf-border-strong); }
 .omf-ctx-pill.off { background: transparent; border-style: dashed; color: var(--omf-dim); }
 .omf-ctx-pill-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .omf-ai-ta {
@@ -1834,12 +1931,12 @@ body.omf-ai-resizing * {
   background: transparent;
   color: var(--omf-text);
   font-family: inherit;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 13.5px;
+  line-height: 1.62;
   resize: none;
-  min-height: 36px;
-  max-height: 120px;
-  padding: 2px 2px;
+  min-height: 42px;
+  max-height: 148px;
+  padding: 1px 3px;
 }
 .omf-ai-ta::placeholder { color: var(--omf-dim); }
 .omf-composer-bot {
@@ -1858,9 +1955,9 @@ body.omf-ai-resizing * {
 }
 .omf-quick-links::-webkit-scrollbar { display: none; }
 .omf-qlink {
-  height: 24px;
-  padding: 0 7px;
-  border-radius: 6px;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 7px;
   border: none;
   background: transparent;
   color: var(--omf-muted);
@@ -1869,28 +1966,30 @@ body.omf-ai-resizing * {
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background 0.12s, color 0.12s;
+  transition: background 0.13s ease, color 0.13s ease;
 }
 .omf-qlink:hover:not(:disabled) { background: var(--omf-hover); color: var(--omf-text); }
 .omf-qlink.accent { color: var(--omf-brand); }
 .omf-qlink:disabled { opacity: 0.4; cursor: not-allowed; }
 .omf-send-circle {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   border: none;
-  background: var(--omf-cta-bg);
-  color: var(--omf-cta-fg);
+  background: linear-gradient(160deg, var(--omf-brand) 0%, #7c5cff 100%);
+  color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: opacity 0.12s, transform 0.12s;
+  box-shadow: 0 2px 8px rgba(86, 134, 254, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: opacity 0.13s ease, transform 0.13s ease, box-shadow 0.13s ease;
 }
-.omf-send-circle:hover:not(:disabled) { opacity: 0.88; }
-.omf-send-circle:disabled { opacity: 0.25; cursor: not-allowed; }
-.omf-send-circle.stop { background: var(--omf-red-soft); color: var(--omf-red); border: 1px solid rgba(242, 90, 90, 0.35); }
+.omf-send-circle:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(86, 134, 254, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.omf-send-circle:active:not(:disabled) { transform: none; }
+.omf-send-circle:disabled { opacity: 0.28; cursor: not-allowed; box-shadow: none; }
+.omf-send-circle.stop { background: var(--omf-red-soft); color: var(--omf-red); border: 1px solid rgba(242, 90, 90, 0.35); box-shadow: none; }
 
 /* Matte Cards & Tags */
 .omf-card {
@@ -2102,36 +2201,42 @@ body.omf-ai-resizing * {
   margin: 0;
 }
 .omf-approval-card {
-  margin: 0 12px 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  margin: 0 14px 10px;
+  padding: 13px 14px;
+  border-radius: 15px;
   background: var(--omf-surface);
-  border: 1px solid rgba(247, 173, 49, 0.4);
+  border: 1px solid rgba(247, 173, 49, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   flex-shrink: 0;
+  animation: omf-ai-fade 0.2s ease;
 }
 .omf-approval-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
+  gap: 7px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--omf-amber);
 }
+.omf-approval-ico { width: 22px; height: 22px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--omf-amber-soft); }
 .omf-approval-reason {
   font-size: 12px;
   color: var(--omf-muted);
-  line-height: 1.5;
+  line-height: 1.62;
   word-break: break-word;
 }
 .omf-approval-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 7px;
 }
+.omf-ai-drawer .omf-btn { border-radius: 9px; }
+.omf-ai-drawer .omf-btn-cta { background: var(--omf-brand); border-color: var(--omf-brand); color: #ffffff; box-shadow: 0 2px 8px rgba(86, 134, 254, 0.24); }
+.omf-ai-drawer .omf-btn-cta:hover:not(:disabled) { background: var(--omf-brand); opacity: 1; filter: brightness(1.06); }
 
 /* Drag-and-Drop Courseware Import Overlay */
 .omf-drop-overlay {
@@ -2352,71 +2457,99 @@ body:not([data-ds-dark-theme]) .omf-dsh-cta.subtle {
 }
 .omf-dsh-doc-btn:disabled { opacity: 0.5; cursor: default; }
 
-/* In-Page AI Drawer: Persistent History Switcher & Native AskUserQuestion Card */
+/* In-Page AI Drawer: Refined History Switcher & Native AskUserQuestion Card */
 .omf-hist-wrap { position: relative; }
 .omf-hist-pop {
   position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  width: 248px;
-  max-height: 290px;
+  top: calc(100% + 9px);
+  right: -2px;
+  width: 272px;
+  max-height: 310px;
   overflow-y: auto;
   z-index: 60;
-  padding: 6px;
-  border-radius: 11px;
+  padding: 8px;
+  border-radius: 14px;
   background: var(--omf-surface);
   border: 1px solid var(--omf-border-strong);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   display: flex;
   flex-direction: column;
   gap: 3px;
+  animation: omf-ai-fade 0.16s ease;
 }
+.omf-hist-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 7px 8px; }
+.omf-hist-title { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--omf-muted); letter-spacing: 0.02em; }
+.omf-hist-count { font-size: 10px; font-weight: 600; color: var(--omf-dim); background: var(--omf-bg); border: 1px solid var(--omf-border); border-radius: 999px; padding: 0 6px; line-height: 16px; }
+.omf-hist-new { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--omf-border); background: var(--omf-bg); color: var(--omf-muted); font-size: 11px; font-weight: 500; cursor: pointer; transition: background 0.13s ease, color 0.13s ease, border-color 0.13s ease; }
+.omf-hist-new:hover { background: var(--omf-surface-2); color: var(--omf-text); border-color: var(--omf-border-strong); }
 .omf-hist-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  padding: 7px 9px;
-  border-radius: 7px;
-  border: none;
+  padding: 8px 8px;
+  border-radius: 10px;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--omf-muted);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
+  transition: background 0.13s ease, border-color 0.13s ease;
 }
 .omf-hist-row:hover { background: var(--omf-hover); color: var(--omf-text); }
-.omf-hist-row.active { background: var(--omf-surface-2); color: var(--omf-text); font-weight: 600; }
+.omf-hist-row.active { background: var(--omf-brand-soft); border-color: rgba(86, 134, 254, 0.18); color: var(--omf-text); }
+.omf-hist-ico { width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--omf-bg); border: 1px solid var(--omf-border); color: var(--omf-dim); }
+.omf-hist-row.active .omf-hist-ico { color: var(--omf-brand); background: rgba(86, 134, 254, 0.12); border-color: rgba(86, 134, 254, 0.2); }
+.omf-hist-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.omf-hist-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--omf-text); }
+.omf-hist-row.active .omf-hist-name { font-weight: 600; }
+.omf-hist-meta { font-size: 10px; color: var(--omf-dim); line-height: 1.35; }
+.omf-hist-check { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--omf-brand); background: rgba(86, 134, 254, 0.14); flex-shrink: 0; }
 .omf-uq-card {
-  margin: 0 12px 8px;
-  padding: 11px 12px;
-  border-radius: 12px;
+  margin: 0 14px 10px;
+  padding: 13px 14px;
+  border-radius: 15px;
   background: var(--omf-surface);
-  border: 1px solid rgba(86, 134, 254, 0.42);
+  border: 1px solid rgba(86, 134, 254, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 11px;
   flex-shrink: 0;
-  max-height: 260px;
+  max-height: 280px;
   overflow-y: auto;
+  animation: omf-ai-fade 0.2s ease;
 }
+.omf-uq-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.omf-uq-title { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--omf-text); }
+.omf-uq-title-ico { width: 22px; height: 22px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; color: var(--omf-brand); background: var(--omf-brand-soft); }
+.omf-uq-skip { height: 24px; padding: 0 9px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--omf-muted); font-size: 11px; cursor: pointer; transition: background 0.13s ease, color 0.13s ease, border-color 0.13s ease; }
+.omf-uq-skip:hover { color: var(--omf-text); background: var(--omf-hover); border-color: var(--omf-border); }
+.omf-uq-item { display: flex; flex-direction: column; gap: 6px; }
+.omf-uq-question { font-size: 12.5px; font-weight: 600; line-height: 1.5; color: var(--omf-text); }
+.omf-uq-options { display: flex; flex-direction: column; gap: 6px; }
 .omf-uq-opt {
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: 100%;
   text-align: left;
-  padding: 7px 9px;
-  border-radius: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
   border: 1px solid var(--omf-border);
   background: var(--omf-bg);
   color: var(--omf-text);
   font-size: 12px;
   cursor: pointer;
+  transition: border-color 0.13s ease, background 0.13s ease;
 }
-.omf-uq-opt:hover { border-color: var(--omf-border-strong); }
-.omf-uq-opt.selected { border-color: var(--omf-brand); background: var(--omf-brand-soft); }
+.omf-uq-opt:hover { border-color: var(--omf-border-strong); background: var(--omf-surface-2); }
+.omf-uq-opt.selected { border-color: var(--omf-brand); background: var(--omf-brand-soft); box-shadow: 0 0 0 1px rgba(86, 134, 254, 0.14); }
+.omf-uq-opt-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+.omf-uq-opt-desc { font-size: 11px; color: var(--omf-dim); line-height: 1.5; }
+.omf-uq-input { height: 32px; font-size: 11.5px; font-family: inherit; border-radius: 9px; background: var(--omf-bg); }
+.omf-uq-foot { display: flex; justify-content: flex-end; gap: 6px; }
 
 /* Native DSH Settings Section (settings.section — self-contained theme tokens inside Settings Portal!) */
 .omf-set-sec {
@@ -3044,6 +3177,20 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
     function formatTime(sec) {
       const s = Math.max(0, Math.floor(sec));
       return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    }
+
+    function formatSessionAge(updatedAt) {
+      const ts = Number(updatedAt) || 0;
+      if (!ts) return '';
+      const diff = Math.max(0, Date.now() - ts);
+      const mins = Math.floor(diff / 60000);
+      if (mins < 1) return '刚刚';
+      if (mins < 60) return mins + ' 分钟前';
+      const hours = Math.floor(mins / 60);
+      if (hours < 24) return hours + ' 小时前';
+      const days = Math.floor(hours / 24);
+      if (days < 30) return days + ' 天前';
+      return '';
     }
 
     function questionTypeGroup(q) {
@@ -4982,12 +5129,16 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
     }
 
     // ===== Redesigned In-Page Right AI Tutor Sidebar (Clean Native DeepSeek / Cursor Style + Persistent History + AskUserQuestion + Approval) =====
-    function InPageAiDrawer({ aiState, freeTabletMode, attachContext, setAttachContext, contextSummary, quickChips, onSend, onCancel, onReset, onSwitchSession, onClose, onOpenMain, onSelectModel, onApproveTool, onAnswerQuestion, onDismissQuestion }) {
+    function InPageAiDrawer({ aiState, freeTabletMode, attachContext, setAttachContext, contextSummary, quickChips, onSend, onCancel, onReset, onSwitchSession, onClose, onOpenMain, onSelectModel, onApproveTool, onAnswerQuestion, onDismissQuestion, autoReadLive, onToggleAutoRead }) {
       const [draft, setDraft] = useState('');
       const [histOpen, setHistOpen] = useState(false);
       const [uqSelections, setUqSelections] = useState({});
       const [uqCustom, setUqCustom] = useState({});
       const listRef = useRef(null);
+      const histRef = useRef(null);
+      const taRef = useRef(null);
+      const copyTimerRef = useRef(null);
+      const [copiedId, setCopiedId] = useState('');
       const hasMessages = aiState.messages.length > 0 || Boolean(aiState.streamingText || aiState.streamingReasoning || aiState.running);
       const models = Array.isArray(aiState.models) ? aiState.models : [];
       const curModel = aiState.currentModel || null;
@@ -5081,8 +5232,36 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         }
       };
       useEffect(() => {
-        return () => { if (resizeCleanupRef.current) resizeCleanupRef.current(); };
+        return () => {
+          if (resizeCleanupRef.current) resizeCleanupRef.current();
+          if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        };
       }, []);
+
+      // History popover: click outside or Escape to dismiss
+      useEffect(() => {
+        if (!histOpen) return;
+        const onDocDown = (ev) => {
+          if (histRef.current && !histRef.current.contains(ev.target)) setHistOpen(false);
+        };
+        const onKey = (ev) => { if (ev.key === 'Escape') setHistOpen(false); };
+        document.addEventListener('pointerdown', onDocDown, true);
+        document.addEventListener('keydown', onKey);
+        return () => {
+          document.removeEventListener('pointerdown', onDocDown, true);
+          document.removeEventListener('keydown', onKey);
+        };
+      }, [histOpen]);
+
+      // Composer auto-grow
+      useEffect(() => {
+        const el = taRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        const next = Math.min(el.scrollHeight, 148);
+        el.style.height = Math.max(42, next) + 'px';
+        el.style.overflowY = el.scrollHeight > 148 ? 'auto' : 'hidden';
+      }, [draft]);
 
       useEffect(() => {
         setUqSelections({});
@@ -5122,6 +5301,22 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         onAnswerQuestion(answers);
       };
 
+      const copyAssistantText = (text, id) => {
+        const value = String(text || '');
+        if (!value) return;
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(value).then(() => {
+              setCopiedId(id);
+              if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+              copyTimerRef.current = setTimeout(() => {
+                setCopiedId((cur) => (cur === id ? '' : cur));
+              }, 1600);
+            }).catch(() => {});
+          }
+        } catch {}
+      };
+
       return h('aside', {
         ref: drawerRef,
         className: 'omf-ai-drawer' + (resizingDrawer ? ' resizing' : ''),
@@ -5143,42 +5338,64 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
           onDoubleClick: () => commitDrawerWidth(AI_DRAWER_DEFAULT_WIDTH),
           onKeyDown: nudgeDrawerWidth,
         }, h('span', { className: 'omf-ai-resizer-grip' })),
-        // Minimalist 44px Header with Persistent Study Session History Switcher
+        // Refined Header: gradient brand mark, live status & grouped icon actions
         h('div', { className: 'omf-ai-head' },
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 } },
-            h('span', { className: 'omf-ai-status-dot' + (aiState.running ? ' busy' : '') }),
-            h('span', { style: { fontSize: 13, fontWeight: 600, letterSpacing: '-0.01em' } }, 'AI 助教'),
-            aiState.running ? h('span', { style: { fontSize: 11.5, color: 'var(--omf-dim)' } }, '正在作答...') : null
+          h('div', { className: 'omf-ai-head-id' },
+            h('span', { className: 'omf-ai-mark' + (aiState.running ? ' busy' : '') }, h(Icon, { name: 'sparkles', size: 14 })),
+            h('div', { className: 'omf-ai-head-txt' },
+              h('span', { className: 'omf-ai-title' }, 'AI 助教'),
+              h('span', { className: 'omf-ai-sub' },
+                h('span', { className: 'omf-ai-status-dot' + (aiState.running ? ' busy' : '') }),
+                h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, aiState.running ? '正在作答…' : ((autoReadLive ? '实时读图 · ' : '') + (curModelObj ? (curModelObj.name || curModelObj.model) : '就绪')))
+              )
+            )
           ),
-          h('div', { style: { display: 'flex', alignItems: 'center', gap: 2 } },
-            recentSessions.length > 0 && onSwitchSession ? h('div', { className: 'omf-hist-wrap' },
+          h('div', { className: 'omf-ai-actions' },
+            h('button', {
+              className: 'omf-ai-icon-btn' + (autoReadLive ? ' active' : ''),
+              onClick: onToggleAutoRead,
+              title: autoReadLive ? '实时读图已开启：每次提问自动附带当前平板/投屏最新画面，无需逐次允许（点击关闭）' : '实时读图已关闭（点击开启：自动附带当前画面，无需逐次允许）',
+              'aria-label': '实时读图',
+              'aria-pressed': autoReadLive ? 'true' : 'false',
+            }, h(Icon, { name: 'eye', size: 13 })),
+            recentSessions.length > 0 && onSwitchSession ? h('div', { className: 'omf-hist-wrap', ref: histRef },
               h('button', {
-                className: 'omf-btn omf-btn-sm ' + (histOpen ? 'omf-btn-brand' : 'omf-btn-ghost'),
+                className: 'omf-ai-icon-btn' + (histOpen ? ' active' : ''),
                 onClick: () => setHistOpen(v => !v),
                 title: '切换历史刷题对话（与 DeepSeek Harness 持久化同步）',
-                style: { width: 26, padding: 0 },
+                'aria-label': '历史刷题对话',
+                'aria-expanded': histOpen ? 'true' : 'false',
+                'aria-haspopup': 'menu',
               }, h(Icon, { name: 'clock', size: 13 })),
-              histOpen ? h('div', { className: 'omf-hist-pop' },
-                h('div', { style: { fontSize: 11, fontWeight: 600, color: 'var(--omf-dim)', padding: '3px 8px 4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-                  h('span', null, '最近刷题对话'),
-                  h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', style: { height: 20, padding: '0 6px', fontSize: 11 }, onClick: () => { setHistOpen(false); onReset(); } }, '+ 新建')
+              histOpen ? h('div', { className: 'omf-hist-pop', role: 'menu' },
+                h('div', { className: 'omf-hist-head' },
+                  h('span', { className: 'omf-hist-title' }, '最近对话', h('span', { className: 'omf-hist-count' }, String(recentSessions.length))),
+                  h('button', { className: 'omf-hist-new', onClick: () => { setHistOpen(false); onReset(); } }, h(Icon, { name: 'plus', size: 11 }), '新对话')
                 ),
-                recentSessions.map(s =>
-                  h('button', {
+                recentSessions.map(s => {
+                  const active = s.sessionId === aiState.sessionId;
+                  const age = formatSessionAge(s.updatedAt);
+                  const meta = active ? (age ? '当前对话 · ' + age : '当前对话') : age;
+                  return h('button', {
                     key: s.sessionId,
-                    className: 'omf-hist-row' + (s.sessionId === aiState.sessionId ? ' active' : ''),
+                    className: 'omf-hist-row' + (active ? ' active' : ''),
                     onClick: () => { setHistOpen(false); onSwitchSession(s.sessionId); },
                     title: s.title,
+                    role: 'menuitem',
                   },
-                    h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 } }, s.title),
-                    s.sessionId === aiState.sessionId ? h(Icon, { name: 'check', size: 11 }) : null
-                  )
-                )
+                    h('span', { className: 'omf-hist-ico' }, h(Icon, { name: 'chat', size: 12 })),
+                    h('span', { className: 'omf-hist-txt' },
+                      h('span', { className: 'omf-hist-name' }, s.title),
+                      meta ? h('span', { className: 'omf-hist-meta' }, meta) : null
+                    ),
+                    active ? h('span', { className: 'omf-hist-check' }, h(Icon, { name: 'check', size: 10 })) : null
+                  );
+                })
               ) : null
             ) : null,
-            h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: () => { setHistOpen(false); onReset(); }, title: '新建对话', style: { width: 26, padding: 0 } }, h(Icon, { name: 'plus', size: 13 })),
-            onOpenMain ? h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onOpenMain, title: '在 DeepSeek 主对话中打开', style: { width: 26, padding: 0 } }, h(Icon, { name: 'external', size: 13 })) : null,
-            h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', onClick: onClose, title: '收起侧栏', style: { width: 26, padding: 0 } }, h(Icon, { name: 'close', size: 13 }))
+            h('button', { className: 'omf-ai-icon-btn', onClick: () => { setHistOpen(false); onReset(); }, title: '新建对话', 'aria-label': '新建对话' }, h(Icon, { name: 'plus', size: 13 })),
+            onOpenMain ? h('button', { className: 'omf-ai-icon-btn', onClick: onOpenMain, title: '在 DeepSeek 主对话中打开', 'aria-label': '在 DeepSeek 主对话中打开' }, h(Icon, { name: 'external', size: 13 })) : null,
+            h('button', { className: 'omf-ai-icon-btn', onClick: onClose, title: '收起侧栏', 'aria-label': '收起侧栏' }, h(Icon, { name: 'close', size: 13 }))
           )
         ),
 
@@ -5186,19 +5403,20 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         h('div', { ref: listRef, className: 'omf-ai-msgs' },
           !hasMessages
             ? h('div', { className: 'omf-ai-empty' },
-                h('div', { className: 'omf-ai-empty-mark' }, h(Icon, { name: 'sparkles', size: 17 })),
-                h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-                  h('div', { style: { fontSize: 15, fontWeight: 600, color: 'var(--omf-text)', letterSpacing: '-0.01em' } }, freeTabletMode ? '针对平板画面，直接发问' : '针对当前题，直接发问'),
-                  h('div', { style: { fontSize: 12.5, color: 'var(--omf-dim)', lineHeight: 1.55 } }, freeTabletMode ? '无需加载题干，发送任何消息都会自动附上当前平板投屏画面（含已存多页），可直接批改、讲题、提取笔记或记入错题库。' : '已实时读取当前题干、代码判题或平板手写图，无需切换页面。')
+                h('div', { className: 'omf-ai-empty-mark' }, h(Icon, { name: 'sparkles', size: 19 })),
+                h('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } },
+                  h('div', { className: 'omf-ai-empty-title' }, freeTabletMode ? '从平板画面开始发问' : '这道题，想从哪里开始？'),
+                  h('div', { className: 'omf-ai-empty-desc' }, freeTabletMode ? '发送消息会自动附上当前平板投屏与已存多页推导，可直接批改、讲题、整理笔记或收进错题库。' : '已自动读取当前题干、作答草稿与判题结果，无需复制粘贴，直接问我就好。')
                 ),
                 quickChips && quickChips.length ? h('div', { className: 'omf-ai-starters' },
                   quickChips.map((chip, ci) =>
                     h('button', {
-                      key: ci, className: 'omf-ai-starter', disabled: aiState.running, onClick: chip.onClick,
+                      key: ci, className: 'omf-ai-starter' + (chip.accent ? ' accent' : ''), disabled: aiState.running, onClick: chip.onClick,
                     },
-                      h('span', { style: { display: 'flex', alignItems: 'center', gap: 7 } },
-                        chip.accent ? h('span', { style: { width: 6, height: 6, borderRadius: '50%', background: 'var(--omf-brand)', flexShrink: 0 } }) : null,
-                        h('span', null, chip.fullLabel || chip.label)
+                      h('span', { className: 'omf-ai-starter-dot' + (chip.accent ? ' accent' : '') }),
+                      h('span', { className: 'omf-ai-starter-body' },
+                        h('span', { className: 'omf-ai-starter-label' }, chip.label || chip.fullLabel),
+                        chip.fullLabel && chip.fullLabel !== chip.label ? h('span', { className: 'omf-ai-starter-desc' }, chip.fullLabel) : null
                       ),
                       h('span', { className: 'omf-ai-starter-arrow' }, h(Icon, { name: 'right', size: 13 }))
                     )
@@ -5229,49 +5447,81 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
                     })()
                   )
                 )
-              : h('div', { key: m.id || i, className: 'omf-msg assistant' },
-                  h('div', { className: 'omf-ai-author' },
-                    h('span', { style: { color: 'var(--omf-brand)', display: 'inline-flex' } }, h(Icon, { name: 'sparkles', size: 12 })),
-                    h('span', null, 'DeepSeek')
-                  ),
-                  m.reasoning ? h('details', { className: 'omf-think' },
-                    h('summary', null, '已深度思考 ›'),
-                    h('div', { style: { whiteSpace: 'pre-wrap', marginTop: 4 } }, m.reasoning)
-                  ) : null,
-                  m.tools && m.tools.length ? h('div', null,
-                    m.tools.map((tn, ti) => h('span', { key: ti, className: 'omf-tool-pill' }, tn))
-                  ) : null,
-                  m.text ? h('div', { className: 'omf-msg-prose' }, h(RichText, { text: m.text })) : null
-                )
+              : (() => {
+                  const mid = m.id || ('a_' + i);
+                  const isCopied = copiedId === mid;
+                  return h('div', { key: mid, className: 'omf-msg assistant' },
+                    h('div', { style: { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 } },
+                      h('div', { className: 'omf-ai-author' },
+                        h('span', { className: 'omf-ai-author-mark' }, h(Icon, { name: 'sparkles', size: 9 })),
+                        h('span', null, 'DeepSeek')
+                      ),
+                      m.text ? h('button', {
+                        type: 'button',
+                        className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                        style: { height: 24, padding: '0 7px', fontSize: 10.5, color: isCopied ? 'var(--omf-green)' : 'var(--omf-dim)', gap: 4 },
+                        onClick: () => copyAssistantText(m.text, mid),
+                        title: isCopied ? '已复制' : '复制回答',
+                      }, h(Icon, { name: isCopied ? 'check' : 'copy', size: 11 }), isCopied ? '已复制' : '复制') : null
+                    ),
+                    m.reasoning ? h('details', { className: 'omf-think' },
+                      h('summary', null, '已深度思考'),
+                      h('div', { style: { whiteSpace: 'pre-wrap', marginTop: 4, lineHeight: 1.65 } }, m.reasoning)
+                    ) : null,
+                    m.tools && m.tools.length ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 4 } },
+                      m.tools.map((tn, ti) => h('span', { key: ti, className: 'omf-tool-pill' },
+                        h('span', { style: { width: 5, height: 5, borderRadius: '50%', background: 'var(--omf-brand)', flexShrink: 0 } }),
+                        tn
+                      ))
+                    ) : null,
+                    m.text ? h('div', { className: 'omf-msg-prose' }, h(RichText, { text: m.text })) : null
+                  );
+                })()
           ),
 
           // Live Streaming Assistant Prose
           (aiState.running || aiState.streamingText || aiState.streamingReasoning) ? h('div', { className: 'omf-msg assistant' },
             h('div', { className: 'omf-ai-author' },
-              h('span', { style: { color: 'var(--omf-brand)', display: 'inline-flex' } }, h(Icon, { name: 'sparkles', size: 12 })),
+              h('span', { className: 'omf-ai-author-mark' }, h(Icon, { name: 'sparkles', size: 9 })),
               h('span', null, 'DeepSeek')
             ),
             aiState.streamingReasoning ? h('details', { className: 'omf-think', open: !aiState.streamingText },
-              h('summary', null, '正在思考...'),
-              h('div', { style: { whiteSpace: 'pre-wrap', marginTop: 4 } }, aiState.streamingReasoning)
+              h('summary', null, '正在思考'),
+              h('div', { style: { whiteSpace: 'pre-wrap', marginTop: 4, lineHeight: 1.65 } }, aiState.streamingReasoning)
             ) : null,
-            aiState.streamingTools && aiState.streamingTools.length ? h('div', null,
-              aiState.streamingTools.map((tn, ti) => h('span', { key: ti, className: 'omf-tool-pill' }, tn))
+            aiState.streamingTools && aiState.streamingTools.length ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 4 } },
+              aiState.streamingTools.map((tn, ti) => h('span', { key: ti, className: 'omf-tool-pill' },
+                h('span', { style: { width: 5, height: 5, borderRadius: '50%', background: 'var(--omf-brand)', flexShrink: 0 } }),
+                tn
+              ))
             ) : null,
             h('div', { className: 'omf-msg-prose' },
               aiState.streamingText
                 ? h(RichText, { text: aiState.streamingText })
-                : h('span', { style: { color: 'var(--omf-dim)', fontSize: 12.5 } }, '正在分析当前题目...')
+                : h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--omf-dim)', fontSize: 12.5 } },
+                    h('span', { style: { display: 'inline-flex', gap: 3, alignItems: 'center' } },
+                      h('span', { style: { width: 4, height: 4, borderRadius: '50%', background: 'var(--omf-brand)', opacity: 0.5, display: 'inline-block' } }),
+                      h('span', { style: { width: 4, height: 4, borderRadius: '50%', background: 'var(--omf-brand)', opacity: 0.2, display: 'inline-block' } }),
+                      h('span', { style: { width: 4, height: 4, borderRadius: '50%', background: 'var(--omf-brand)', opacity: 0.5, display: 'inline-block' } })
+                    ),
+                    '正在分析当前题目…'
+                  )
             )
           ) : null,
 
-          aiState.error ? h('div', { className: 'omf-ai-notice' }, friendlyError(aiState.error)) : null
+          aiState.error ? h('div', { className: 'omf-ai-notice', role: 'alert' },
+            h('span', { style: { color: 'var(--omf-amber)', display: 'inline-flex', marginTop: 2, flexShrink: 0 } }, h(Icon, { name: 'help', size: 13 })),
+            h('div', null,
+              h('div', { style: { fontWeight: 600, fontSize: 11.5, color: 'var(--omf-amber)', marginBottom: 2 } }, '请求未完成'),
+              h('div', { style: { whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, friendlyError(aiState.error))
+            )
+          ) : null
         ),
 
         // Native DSH Tool Approval Bar (renders inline when AI calls a tool requiring confirmation!)
         pendingApproval ? h('div', { className: 'omf-approval-card' },
           h('div', { className: 'omf-approval-head' },
-            h(Icon, { name: 'shield', size: 14 }),
+            h('span', { className: 'omf-approval-ico' }, h(Icon, { name: 'shield', size: 12 })),
             h('span', null, '工具审批：' + (pendingApproval.toolName || '操作请求'))
           ),
           (pendingApproval.displayReason || pendingApproval.reason) ? h('div', { className: 'omf-approval-reason' }, pendingApproval.displayReason || pendingApproval.reason) : null,
@@ -5283,47 +5533,49 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
         // Native DSH AskUserQuestion Interactive Card (so DeepSeek can ask structured choices right inside AI Drawer!)
         pendingQuestion && Array.isArray(pendingQuestion.questions) && pendingQuestion.questions.length ? h('div', { className: 'omf-uq-card' },
-          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 } },
-            h('span', { style: { fontSize: 12, fontWeight: 600, color: 'var(--omf-brand)', display: 'inline-flex', alignItems: 'center', gap: 5 } },
-              h(Icon, { name: 'sparkles', size: 12 }), 'DeepSeek 需要你确认'
+          h('div', { className: 'omf-uq-head' },
+            h('span', { className: 'omf-uq-title' },
+              h('span', { className: 'omf-uq-title-ico' }, h(Icon, { name: 'sparkles', size: 12 })),
+              'DeepSeek 需要你确认'
             ),
-            h('button', { className: 'omf-btn omf-btn-sm omf-btn-ghost', style: { height: 22, padding: '0 6px', fontSize: 11 }, onClick: () => onDismissQuestion && onDismissQuestion() }, '跳过')
+            h('button', { className: 'omf-uq-skip', onClick: () => onDismissQuestion && onDismissQuestion() }, '跳过')
           ),
           pendingQuestion.questions.map(q => {
             const picked = Array.isArray(uqSelections[q.id]) ? uqSelections[q.id] : [];
-            return h('div', { key: q.id, style: { display: 'flex', flexDirection: 'column', gap: 5 } },
-              h('div', { style: { fontSize: 12.5, fontWeight: 500, lineHeight: 1.45 } }, q.question || q.header || ''),
-              (q.options || []).map((opt, oi) => {
-                const isSel = picked.includes(opt.label);
-                return h('button', {
-                  key: oi,
-                  className: 'omf-uq-opt' + (isSel ? ' selected' : ''),
-                  onClick: () => {
-                    setUqSelections(prev => {
-                      const cur = Array.isArray(prev[q.id]) ? [...prev[q.id]] : [];
-                      if (q.multiSelect) {
-                        const p = cur.indexOf(opt.label);
-                        if (p >= 0) cur.splice(p, 1); else cur.push(opt.label);
-                        return { ...prev, [q.id]: cur };
-                      }
-                      return { ...prev, [q.id]: isSel ? [] : [opt.label] };
-                    });
+            return h('div', { key: q.id, className: 'omf-uq-item' },
+              h('div', { className: 'omf-uq-question' }, q.question || q.header || ''),
+              h('div', { className: 'omf-uq-options' },
+                (q.options || []).map((opt, oi) => {
+                  const isSel = picked.includes(opt.label);
+                  return h('button', {
+                    key: oi,
+                    className: 'omf-uq-opt' + (isSel ? ' selected' : ''),
+                    onClick: () => {
+                      setUqSelections(prev => {
+                        const cur = Array.isArray(prev[q.id]) ? [...prev[q.id]] : [];
+                        if (q.multiSelect) {
+                          const p = cur.indexOf(opt.label);
+                          if (p >= 0) cur.splice(p, 1); else cur.push(opt.label);
+                          return { ...prev, [q.id]: cur };
+                        }
+                        return { ...prev, [q.id]: isSel ? [] : [opt.label] };
+                      });
+                    },
                   },
-                },
-                  h('span', { style: { fontWeight: 600 } }, opt.label),
-                  opt.description ? h('span', { style: { fontSize: 11, color: 'var(--omf-dim)' } }, opt.description) : null
-                );
-              }),
+                    h('span', { className: 'omf-uq-opt-label' }, h('span', null, opt.label), isSel ? h(Icon, { name: 'check', size: 11 }) : null),
+                    opt.description ? h('span', { className: 'omf-uq-opt-desc' }, opt.description) : null
+                  );
+                })
+              ),
               h('input', {
-                className: 'omf-input',
-                style: { height: 28, fontSize: 11.5, fontFamily: 'inherit' },
+                className: 'omf-input omf-uq-input',
                 placeholder: '或输入其他补充说明...',
                 value: uqCustom[q.id] || '',
                 onChange: (e) => setUqCustom(prev => ({ ...prev, [q.id]: e.target.value })),
               })
             );
           }),
-          h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: 6 } },
+          h('div', { className: 'omf-uq-foot' },
             h('button', { className: 'omf-btn omf-btn-sm omf-btn-cta', onClick: submitUserQuestion }, '确认回复')
           )
         ) : null,
@@ -5360,7 +5612,8 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
             ),
 
             h('textarea', {
-              className: 'omf-ai-ta', rows: 2,
+              ref: taRef,
+              className: 'omf-ai-ta', rows: 1,
               placeholder: freeTabletMode ? '直接对平板画面提问（批改 / 讲解 / 整理笔记），Enter 发送...' : '针对当前题提问，Enter 发送...',
               value: draft,
               onChange: (e) => setDraft(e.target.value),
@@ -5378,7 +5631,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
                     disabled: aiState.running,
                     onClick: chip.onClick,
                   }, chip.label)
-                ) : h('span', { style: { fontSize: 11, color: 'var(--omf-dim)', paddingLeft: 2 } }, 'Shift+Enter 换行')
+                ) : h('span', { style: { fontSize: 10.5, color: 'var(--omf-dim)', paddingLeft: 2, letterSpacing: '0.01em' } }, 'Enter 发送 · Shift+Enter 换行')
               ),
               aiState.running
                 ? h('button', { className: 'omf-send-circle stop', onClick: onCancel, title: '停止生成' }, h(Icon, { name: 'stop', size: 11 }))
@@ -5504,11 +5757,19 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         }
       }, [tab]);
 
-      // Seamlessly restore the last active persistent DSH study session when opening the AI Drawer!
-      useEffect(() => {
-        if (!aiOpen || !bridge.aiSession || typeof bridge.aiSession.restoreLastSession !== 'function') return;
-        bridge.aiSession.restoreLastSession();
-      }, [aiOpen, bridge.aiSession]);
+      // One-question-one-conversation registry: remembers each question's dedicated DSH study session.
+      const questionSessionMapRef = useRef(null);
+      if (questionSessionMapRef.current === null) {
+        let savedMap = {};
+        try {
+          const raw = JSON.parse(localStorage.getItem(QUESTION_SESSION_STORAGE_KEY) || '{}');
+          if (raw && typeof raw === 'object' && !Array.isArray(raw)) savedMap = raw;
+        } catch {}
+        questionSessionMapRef.current = savedMap;
+      }
+      const activeBoundQuestionKeyRef = useRef(null);
+      const lastQuestionKeyRef = useRef(null);
+      const questionSwitchSeqRef = useRef(0);
 
       // Quiz state
       const [selectedQuizFile, setSelectedQuizFile] = useState('');
@@ -5793,6 +6054,55 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
       const activeInitCode = activeQ ? getInitialEditableCode(activeQ) : null;
       const activeA = activeQ ? getA(activeQ.id, activeInitCode) : null;
       const activeRevealed = activeQ ? (!isExamMode ? activeA.checked : submitted) : false;
+      const activeQuestionKey = activeQ ? (courseSlug + '::' + activeQ.id) : null;
+
+      // Auto-switch AI Tutor conversation on every question change (one dedicated conversation per question, no manual click needed)
+      useEffect(() => {
+        if (!activeQuestionKey) return;
+        const ai = bridge && bridge.aiSession;
+        if (!ai || typeof ai.reset !== 'function') return;
+        const prevKey = lastQuestionKeyRef.current;
+        if (prevKey === activeQuestionKey) return;
+        if (prevKey == null && !aiOpen) return; // first open selects/restores the right conversation for the current question
+        lastQuestionKeyRef.current = activeQuestionKey;
+        const isSwitch = prevKey != null;
+        const seq = ++questionSwitchSeqRef.current;
+        const map = questionSessionMapRef.current || {};
+        const savedSid = map[activeQuestionKey] || null;
+        const syncSnap = () => { try { if (typeof ai.getSnapshot === 'function') setAiState(ai.getSnapshot()); } catch {} };
+        (async () => {
+          try {
+            if (typeof ai.cancel === 'function') { try { await ai.cancel(); } catch {} }
+            if (seq !== questionSwitchSeqRef.current) return;
+            try { ai.reset(); } catch {}
+            syncSnap();
+            if (savedSid && typeof ai.openSession === 'function') {
+              let ok = false;
+              try { ok = await ai.openSession(savedSid); } catch {}
+              if (seq !== questionSwitchSeqRef.current) return;
+              if (!ok) {
+                try { ai.reset(); } catch {}
+                syncSnap();
+              }
+            }
+            activeBoundQuestionKeyRef.current = activeQuestionKey;
+            if (isSwitch && aiOpen) showToast(savedSid ? '已切回本题专属的 AI 助教对话' : '已自动为本题开启新的 AI 助教对话');
+          } catch {
+            activeBoundQuestionKeyRef.current = activeQuestionKey;
+          }
+        })();
+      }, [activeQuestionKey, aiOpen, bridge.aiSession, courseSlug, showToast]);
+
+      // Persist the active DSH session id under the question it belongs to
+      useEffect(() => {
+        const sid = aiState.sessionId;
+        const key = activeBoundQuestionKeyRef.current;
+        if (!sid || !key) return;
+        const map = questionSessionMapRef.current || (questionSessionMapRef.current = {});
+        if (map[key] === sid) return;
+        map[key] = sid;
+        try { localStorage.setItem(QUESTION_SESSION_STORAGE_KEY, JSON.stringify(map)); } catch {}
+      }, [aiState.sessionId]);
 
       // Keep tablet cast open across ALL non-code questions (single / multi / fill / step); only close on code lab problems!
       useEffect(() => {
@@ -5889,12 +6199,76 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         return activeQ.id + ' ' + (activeQ.topic || '') + extra;
       }, [activeQ, activeA, castStatus, currentCourse, courseSlug, tab, hasTabletLiveOrFrame]);
 
+      // Real-time vision capture: snapshot the freshest tablet / cast / saved pages automatically (no manual allow dialog)
+      const captureLiveImageForAi = useCallback(async () => {
+        let overrideDataUrl = null;
+        try {
+          if (liveCastCaptureRef.current && typeof liveCastCaptureRef.current.prepareSnapshot === 'function') {
+            const snap = await liveCastCaptureRef.current.prepareSnapshot();
+            if (snap && snap.ready) overrideDataUrl = snap.overrideDataUrl || null;
+          } else if (castStatus && castStatus.nativeCapture && castStatus.nativeCapture.running) {
+            try {
+              const r = await fetch(API_BASE + '/capture/grade-snap', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ questionId: tab === 'tablet' ? 'FREE' : (activeQ ? activeQ.id : null), dataUrl: null }),
+              });
+              const d = await r.json().catch(() => null);
+              if (!r.ok || !d || !d.ok) {
+                // Fall through to the latest cached frame if a fresh native capture is unavailable.
+              }
+            } catch {}
+          }
+        } catch {}
+        const rawPages = [];
+        if (overrideDataUrl) {
+          const m = String(overrideDataUrl).match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
+          if (m) rawPages.push({ mediaType: m[1], base64: m[2], pageNumber: 1 });
+        }
+        if (!rawPages.length) {
+          try {
+            const fr = await fetch(API_BASE + '/cast/frame?format=json', { cache: 'no-store' });
+            if (!fr.ok || fr.status === 204) return null;
+            const fd = await fr.json();
+            const pages = Array.isArray(fd.pages) && fd.pages.length
+              ? fd.pages
+              : (fd && fd.base64 ? [{ pageNumber: 1, mediaType: fd.mediaType || 'image/png', base64: fd.base64, savedPath: fd.meta && fd.meta.savedPath }] : []);
+            pages.forEach(pg => rawPages.push(pg));
+          } catch { return null; }
+        }
+        const imageParts = [];
+        const imageDataUrls = [];
+        const savedPaths = [];
+        rawPages.forEach((pg, idx) => {
+          if (!pg || !pg.base64) return;
+          const mt = pg.mediaType || 'image/png';
+          const pNum = pg.pageNumber || (idx + 1);
+          imageParts.push({ mediaType: mt, data: pg.base64, name: 'live-' + (activeQ ? activeQ.id.toLowerCase() : 'tablet') + '-page-' + pNum + '.png' });
+          imageDataUrls.push('data:' + mt + ';base64,' + pg.base64);
+          if (pg.savedPath) savedPaths.push('第' + pNum + '页: ' + pg.savedPath);
+        });
+        if (!imageParts.length) return null;
+        return { imageParts, imageDataUrls, savedPaths };
+      }, [castStatus, tab, activeQ]);
+
       // Send message directly to In-Page AI Drawer (NEVER leaves the study panel!)
       const sendToInPageAi = useCallback(async (visiblePrompt, opts = {}) => {
         setAiOpen(true);
         const useCtx = opts.forceContext != null ? opts.forceContext : attachContext;
         const baseCtx = useCtx ? buildPageContext() : '';
-        const extraCtx = opts.extraContext ? ('\n' + opts.extraContext) : '';
+        let extraCtx = opts.extraContext ? ('\n' + opts.extraContext) : '';
+        let imageParts = Array.isArray(opts.imageParts) ? opts.imageParts.slice() : (opts.imagePart ? [opts.imagePart] : []);
+        let imageDataUrls = Array.isArray(opts.imageDataUrls) ? opts.imageDataUrls.slice() : (opts.imageDataUrl ? [opts.imageDataUrl] : []);
+        // 实时读图（默认常驻开启）：有平板/投屏/已存画面时自动附上最新图片，模型直接读图，无需逐次人工允许
+        if (!imageParts.length && opts.autoLiveRead !== false && omfPrefs.get().autoReadLiveImage !== false && hasTabletLiveOrFrame) {
+          let live = null;
+          try { live = await captureLiveImageForAi(); } catch {}
+          if (live && live.imageParts && live.imageParts.length) {
+            imageParts = live.imageParts;
+            imageDataUrls = live.imageDataUrls || [];
+            extraCtx += '\n[实时读图] 已自动附上当前平板/投屏最新画面（共 ' + imageParts.length + ' 页）。用户已开启常驻读图授权，请直接读图分析，不要反问“是否允许读图”。' + (live.savedPaths && live.savedPaths.length ? ('\n[平板投屏画面本地备份]\n' + live.savedPaths.join('\n')) : '');
+          }
+        }
         const ctxPrefix = (baseCtx + extraCtx).trim();
         const wsRoot = wsState ? wsState.workspaceRoot : '';
         if (!bridge.aiSession || typeof bridge.aiSession.send !== 'function') {
@@ -5904,12 +6278,12 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
         await bridge.aiSession.send({
           visiblePrompt,
           contextPrefix: ctxPrefix,
-          imageParts: opts.imageParts || (opts.imagePart ? [opts.imagePart] : []),
-          imageDataUrls: opts.imageDataUrls || (opts.imageDataUrl ? [opts.imageDataUrl] : []),
+          imageParts,
+          imageDataUrls,
           title: opts.title || ('刷题助教 · ' + (currentCourse ? currentCourse.short : courseSlug)),
           workspaceRoot: wsRoot,
         });
-      }, [attachContext, buildPageContext, wsState, bridge.aiSession, currentCourse, courseSlug, showToast]);
+      }, [attachContext, buildPageContext, wsState, bridge.aiSession, currentCourse, courseSlug, showToast, hasTabletLiveOrFrame, captureLiveImageForAi]);
 
       // Deep-link subscriber: receives navigation intents from DSH Main Chat Tool Cards, Selection Actions, File Context Menus, Document Preview & Shortcuts!
       const sendToInPageAiRef = useRef(sendToInPageAi);
@@ -6091,7 +6465,7 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
 
       // Smart In-Page AI Drawer send handler: in Free Tablet Mode, ANY typed prompt automatically attaches the live tablet screen!
       const handleDrawerSend = useCallback(async (text) => {
-        if (tab === 'tablet' && attachContext) {
+        if (tab === 'tablet' && attachContext && omfPrefs.get().autoReadLiveImage !== false) {
           if (liveCastCaptureRef.current && typeof liveCastCaptureRef.current.prepareSnapshot === 'function') {
             const snap = await liveCastCaptureRef.current.prepareSnapshot();
             if (snap.ready) {
@@ -7332,6 +7706,12 @@ body:not([data-ds-dark-theme]) .omf-set-sec {
               if (bridge.aiSession && bridge.aiSession.dismissQuestion) {
                 bridge.aiSession.dismissQuestion();
               }
+            },
+            autoReadLive: prefs.autoReadLiveImage !== false,
+            onToggleAutoRead: () => {
+              const next = omfPrefs.get().autoReadLiveImage === false;
+              omfPrefs.set({ autoReadLiveImage: next });
+              showToast(next ? '已开启实时读图：提问自动附带当前平板/投屏画面，无需逐次确认' : '已关闭实时读图');
             },
           }) : null
         ),
