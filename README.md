@@ -1,12 +1,12 @@
-# oh-my-finals v2.1 ⚡ 做题驱动期末复习工作台 & DeepSeek Harness 原生融合插件
+# oh-my-finals v2.2 ⚡ 做题驱动期末复习工作台 & DeepSeek Harness 原生融合插件
 
 面向高校硬核理工 / CS 课程（预置 **计算机组成原理、离散数学、数据结构与算法、概率论与数理统计**，支持界面内一键**新增 / 编辑任意自定义科目**）的高效期末复习系统。
 
-核心理念：**会的秒过不废话，不会的 20 秒从底层知识点打穿**。v2.1 提供 **深度原生融合 DeepSeek Harness 架构的特调插件（`dsh-oh-my-finals`）** 与 **Antigravity / 通用 Agent Skill + 离线单页 HTML 刷题器**。
+核心理念：**会的秒过不废话，不会的 20 秒从底层知识点打穿**。v2.2 提供 **深度原生融合 DeepSeek Harness 架构的特调插件（`dsh-oh-my-finals`）** 与 **Antigravity / 通用 Agent Skill + 离线单页 HTML 刷题器**。
 
 ---
 
-## v2.1 核心特性
+## v2.2 核心特性
 
 ### 1. DeepSeek Harness 深度原生融合插件 (`packages/dsh-oh-my-finals/`)
 基于 DeepSeek Harness (DSH 0.3.0+) 官方 Cordis 插件系统，接入 **13 个原生 UI Slot**（完整支持 **macOS & Windows**，零侵入 DSH 源码）：
@@ -70,7 +70,7 @@ oh-my-finals/
 ├── starter-4courses-demo.html                # 立即可双击打开的离线四科体验刷题页
 ├── starter-4courses-demo.json                # 四科高频 P0 体验题库（含 Matrix 单/多文件 C++17 题）
 ├── packages/
-│   └── dsh-oh-my-finals/                     # DeepSeek Harness v2.1 原生融合插件包
+│   └── dsh-oh-my-finals/                     # DeepSeek Harness v2.2 原生融合插件包
 │       ├── package.json
 │       ├── cordis.patch.yml
 │       ├── README.md

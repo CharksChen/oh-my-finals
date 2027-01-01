@@ -1,7 +1,7 @@
 {
   "name": "dsh-oh-my-finals",
-  "version": "2.1.0",
-  "description": "DeepSeek Harness custom-tuned v2.1 plugin that transforms DSH into the oh-my-finals study workbench (deep 13-slot DSH native fusion with custom Main Chat tool cards, highlight-to-mistake/variant actions, right-click file import, Document Preview toolbar, persistent AI Tutor sessions & AskUserQuestion, standalone 无题模式, pro-grade Ribbon/1-Euro/predicted-ink tablet scratchpad, equal-priority interactive H.264/Window/LAN cast viewer, Matrix C++17 lab exam IDE, and auto-saving deduplicated mistakes).",
+  "version": "2.2.0",
+  "description": "DeepSeek Harness custom-tuned v2.2 plugin that transforms DSH into the oh-my-finals study workbench (deep 13-slot DSH native fusion with custom Main Chat tool cards, highlight-to-mistake/variant actions, right-click file import, Document Preview toolbar, redesigned resizable AI Tutor drawer with always-on live vision reading, per-question dedicated sessions & AskUserQuestion, standalone 无题模式, pro-grade Ribbon/1-Euro/predicted-ink tablet scratchpad, equal-priority interactive H.264/Window/LAN cast viewer, Matrix C++17 lab exam IDE, and auto-saving deduplicated mistakes).",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
