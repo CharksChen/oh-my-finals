@@ -174,7 +174,7 @@ def build_dsh_client_wrapped() -> str:
         ) : null,
         h('div', { className: 'omf-ai-dock' },
           h('div', { className: 'omf-composer' },
-            h('div', { className: 'omf-composer-top', style: { justifyContent: 'space-between' } },
+            h('div', { className: 'omf-composer-top', style: { justifyContent: 'space-between', gap: 6 } },
               h('button', {
                 className: 'omf-ctx-pill' + (attachContext ? '' : ' off'),
                 style: { flex: '0 1 auto', minWidth: 0 },
@@ -185,7 +185,23 @@ def build_dsh_client_wrapped() -> str:
                 h('span', { className: 'omf-ctx-pill-txt' }, attachContext ? contextSummary : '附带当前页面上下文'),
                 attachContext ? h(Icon, { name: 'close', size: 10 }) : null
               ),
-              h('span', { style: { fontSize: 10.5, color: 'var(--omf-dim)', flexShrink: 0 } }, 'Enter 发送')
+              (window.__OMF_SYNC_HOST_CTX__ && window.__OMF_SYNC_HOST_CTX__.supported)
+                ? h('button', {
+                    type: 'button',
+                    className: 'omf-host-sync-btn',
+                    title: '把当前页面上下文同步到 ' + window.__OMF_SYNC_HOST_CTX__.hostLabel + ' 主对话',
+                    onClick: (ev) => {
+                      const btn = ev.currentTarget;
+                      window.__OMF_SYNC_HOST_CTX__.push(contextSummary || '').then((ok) => {
+                        if (btn && ok) {
+                          const prev = btn.textContent;
+                          btn.textContent = '✓ 已同步';
+                          setTimeout(() => { try { btn.textContent = prev; } catch (_e) {} }, 1400);
+                        }
+                      });
+                    },
+                  }, '↳ 同步宿主')
+                : h('span', { style: { fontSize: 10.5, color: 'var(--omf-dim)', flexShrink: 0 } }, 'Enter 发送')
             ),
 
             h('textarea', {
@@ -200,40 +216,26 @@ def build_dsh_client_wrapped() -> str:
             }),
 
             h('div', { className: 'omf-composer-bot' },
-              models.length > 0 && onSelectModel ? h('div', { style: { display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, flexWrap: 'nowrap' } },
-                h('div', { className: 'omf-model-wrap', style: { maxWidth: 148 }, title: '切换 Antigravity 会话模型' },
-                  h(Icon, { name: 'cpu', size: 11 }),
-                  h('span', { className: 'omf-model-label' }, (curModelObj && (curModelObj.name || curModelObj.model)) || '默认模型'),
-                  h(Icon, { name: 'chevron-down', size: 10 }),
-                  h('select', {
-                    className: 'omf-model-select',
-                    'aria-label': '切换模型',
-                    value: curModelKey || (curModelObj ? (curModelObj.provider + '::' + curModelObj.model) : ''),
-                    onChange: (e) => {
-                      const [provider, ...rest] = String(e.target.value || '').split('::');
-                      const model = rest.join('::');
-                      if (provider && model) onSelectModel({ provider, model });
-                    },
-                  }, models.map(m => h('option', { key: m.provider + '::' + m.model, value: m.provider + '::' + m.model }, m.label || m.name || m.model)))
-                ),
-                (curModelObj && Array.isArray(curModelObj.efforts) && curModelObj.efforts.length > 0) ? h('div', { className: 'omf-model-wrap', style: { maxWidth: 78, padding: '0 7px' }, title: '切换思考强度（Thinking Effort）' },
-                  h('span', { className: 'omf-model-label' }, (() => {
-                    const effId = aiState.currentEffort || curModelObj.defaultEffort || '';
-                    const eo = curModelObj.efforts.find(x => x.id === effId) || curModelObj.efforts[0];
-                    return eo ? eo.label : 'High';
-                  })()),
-                  h(Icon, { name: 'chevron-down', size: 10 }),
-                  h('select', {
-                    className: 'omf-model-select',
-                    'aria-label': '切换思考强度',
-                    value: aiState.currentEffort || curModelObj.defaultEffort || (curModelObj.efforts[0] && curModelObj.efforts[0].id) || '',
-                    onChange: (e) => {
-                      const eff = String(e.target.value || '');
-                      if (eff) onSelectModel({ provider: curModelObj.provider, model: curModelObj.model, effort: eff });
-                    },
-                  }, curModelObj.efforts.map(ef => h('option', { key: ef.id, value: ef.id }, ef.label)))
-                ) : null
-              ) : h('span', { style: { fontSize: 10.5, color: 'var(--omf-dim)' } }, 'Shift+Enter 换行'),
+              curModelObj
+                ? (curModelObj.provider === 'guide' && onSelectModel
+                    ? h('button', {
+                        type: 'button',
+                        className: 'omf-model-wrap',
+                        style: { maxWidth: 230, cursor: 'pointer' },
+                        onClick: () => onSelectModel({ provider: 'guide', model: 'unconfigured' }),
+                        title: '重新连接当前客户端模型',
+                      },
+                        h(Icon, { name: 'cpu', size: 11 }),
+                        h('span', { className: 'omf-model-label' }, curModelObj.name || '重试连接客户端')
+                      )
+                    : h('div', {
+                        className: 'omf-model-readonly',
+                        title: curModelObj.tip || '默认仅跟随当前客户端模型',
+                      },
+                        h(Icon, { name: 'cpu', size: 11 }),
+                        h('span', { className: 'omf-model-label' }, curModelObj.name || '跟随客户端')
+                      ))
+                : h('span', { style: { fontSize: 10.5, color: 'var(--omf-dim)' } }, 'Shift+Enter 换行'),
               aiState.running
                 ? h('button', { className: 'omf-send-circle stop', onClick: onCancel, title: '停止生成' }, h(Icon, { name: 'stop', size: 11 }))
                 : h('button', { className: 'omf-send-circle', disabled: !draft.trim(), onClick: submit, title: '发送 (Enter)' }, h(Icon, { name: 'arrow-up', size: 14 }))
@@ -243,6 +245,43 @@ def build_dsh_client_wrapped() -> str:
 
     ui_replacements = [
         (orig_composer_dock_js, antigravity_composer_dock_js),
+        (
+            """                      h('div', { className: 'omf-ai-author' },
+                        h('span', { className: 'omf-ai-author-mark' }, h(Icon, { name: 'sparkles', size: 9 })),
+                        h('span', null, 'DeepSeek')
+                      ),
+                      m.text ? h('button', {
+                        type: 'button',
+                        className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                        style: { height: 24, padding: '0 7px', fontSize: 10.5, color: isCopied ? 'var(--omf-green)' : 'var(--omf-dim)', gap: 4 },
+                        onClick: () => copyAssistantText(m.text, mid),
+                        title: isCopied ? '已复制' : '复制回答',
+                      }, h(Icon, { name: isCopied ? 'check' : 'copy', size: 11 }), isCopied ? '已复制' : '复制') : null
+                    ),""",
+            f"""                      h('div', {{ className: 'omf-ai-author' }},
+                        h('span', {{ className: 'omf-ai-author-mark' }}, h(Icon, {{ name: 'sparkles', size: 9 }})),
+                        h('span', null, m.modelLabel || {model_disp_expr})
+                      ),
+                      m.text ? h('button', {{
+                        type: 'button',
+                        className: 'omf-btn omf-btn-sm omf-btn-ghost',
+                        style: {{ height: 24, padding: '0 7px', fontSize: 10.5, color: isCopied ? 'var(--omf-green)' : 'var(--omf-dim)', gap: 4 }},
+                        onClick: () => copyAssistantText(m.text, mid),
+                        title: isCopied ? '已复制' : '复制回答',
+                      }}, h(Icon, {{ name: isCopied ? 'check' : 'copy', size: 11 }}), isCopied ? '已复制' : '复制') : null
+                    ),
+                    m.fallbackNotice ? h('div', {{ className: 'omf-model-fallback' }}, '⚠ ' + m.fallbackNotice) : null,""",
+        ),
+        (
+            """            h('div', { className: 'omf-ai-author' },
+              h('span', { className: 'omf-ai-author-mark' }, h(Icon, { name: 'sparkles', size: 9 })),
+              h('span', null, 'DeepSeek')
+            ),""",
+            f"""            h('div', {{ className: 'omf-ai-author' }},
+              h('span', {{ className: 'omf-ai-author-mark' }}, h(Icon, {{ name: 'sparkles', size: 9 }})),
+              h('span', null, aiState.actualModelLabel || {model_disp_expr})
+            ),""",
+        ),
         ("h('span', null, 'DeepSeek')", f"h('span', null, {model_disp_expr})"),
         ("(curModelObj ? (curModelObj.name || curModelObj.model) : '就绪')", f"(curModelObj ? {model_disp_expr} : '就绪')"),
         ("if (ok) showToast('已切换模型：' + sel.model);", "if (ok) showToast('已切换：' + (typeof ok === 'string' ? ok : sel.model));"),
@@ -1568,7 +1607,7 @@ html, body {
 <script>
 (function(){
   const { App, applyDocumentTheme, applyHostStyleVariables, applyHostFonts, McpUiOpenLinkResultSchema } = window.__MCP_EXT_APPS__;
-  const app = new App({ name: 'oh-my-finals-card', version: '3.0.0' }, {});
+  const app = new App({ name: 'oh-my-finals-card', version: '2.2.0' }, {});
   let caps = {};
   let lastData = null;
 
@@ -1733,7 +1772,7 @@ WORKBENCH_HTML_TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>oh-my-finals v3.0 ⚡ 刷题工作台</title>
+<title>oh-my-finals v3.1 ⚡ 刷题工作台</title>
 <style id="dsh-oh-my-finals-katex-css">/*__KATEX_CSS__*/</style>
 <style id="omf-antigravity-host-bridge">
 /* Exact DeepSeek Harness (--dsw-*) token mapping synced to Antigravity Light & Dark themes */
@@ -1804,6 +1843,22 @@ html, body, #omf-mount {
 .omf-msg-prose h4, .omf-msg-prose h5, .omf-msg-prose h6 {
   font-size: 13px; font-weight: 600; margin: 10px 0 4px; color: var(--dsw-alias-label-primary);
 }
+.omf-model-fallback {
+  font-size: 11px; line-height: 1.45; padding: 4px 8px; border-radius: 7px;
+  color: var(--dsw-alias-state-warn-primary);
+  background: rgba(217, 119, 6, 0.11);
+  border: 1px solid rgba(217, 119, 6, 0.28);
+  align-self: flex-start; max-width: 100%;
+}
+.omf-host-sync-btn {
+  border: 1px solid var(--omf-border); background: transparent;
+  color: var(--omf-muted); font-size: 10.5px; line-height: 1;
+  padding: 4px 7px; border-radius: 6px; cursor: pointer; flex-shrink: 0;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.omf-host-sync-btn:hover {
+  background: var(--omf-surface-2); border-color: var(--omf-border-strong); color: var(--omf-text);
+}
 /* Antigravity Native Visual Polish: pixel-aligned 42px headers, refined monochrome Send/Mark, crisp scrollbars & quick strip */
 .omf-root .omf-ai-head {
   height: 42px !important;
@@ -1866,6 +1921,25 @@ html, body, #omf-mount {
 .omf-root .omf-model-wrap:hover {
   background: var(--omf-surface-2) !important;
   border-color: var(--omf-border-strong) !important;
+}
+.omf-model-readonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 260px;
+  border-radius: 7px;
+  border: 1px solid var(--omf-border);
+  background: transparent;
+  color: var(--omf-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: none;
 }
 .omf-ai-quickstrip {
   display: flex;
@@ -2162,7 +2236,7 @@ html, body, #omf-mount {
 </style>
 </head>
 <body data-ds-dark-theme="true">
-<div id="omf-mount"><div class="omf-boot">⚡ 正在加载 oh-my-finals v3.0 工作台…</div></div>
+<div id="omf-mount"><div class="omf-boot">⚡ 正在加载 oh-my-finals v3.1 工作台…</div></div>
 <div id="omf-llm-modal-backdrop" role="dialog" aria-modal="true" aria-label="配置直连 AI 模型">
   <div class="omf-llm-card">
     <div class="omf-llm-head">
@@ -2216,13 +2290,26 @@ html, body, #omf-mount {
 <script id="omf-antigravity-mount">
 (function(){
   const { App, applyDocumentTheme, applyHostStyleVariables, applyHostFonts } = window.__MCP_EXT_APPS__;
-  const mcpApp = new App({ name: 'oh-my-finals-workbench', version: '3.0.0' }, {});
+  const mcpApp = new App({ name: 'oh-my-finals-workbench', version: '3.1.0' }, {});
   const USER_PROMPT_MARKER = '<!--OMF_USER-->';
 
   let hostCaps = {};
+  let hostLabel = 'Antigravity';
   let lsApiAvailable = false;
   let pendingToolFocus = null;
   let activeStudioNav = null;
+
+  function detectHostLabel(ver) {
+    const raw = String((ver && (ver.name || ver.title)) || '').trim();
+    if (!raw) return '宿主';
+    if (/antigravity/i.test(raw)) return 'Antigravity';
+    if (/claude/i.test(raw)) return 'Claude';
+    if (/chatgpt|openai|codex/i.test(raw)) return 'ChatGPT';
+    if (/vs\s*code|copilot/i.test(raw)) return 'VS Code';
+    if (/cursor/i.test(raw)) return 'Cursor';
+    if (/deepseek/i.test(raw)) return 'DeepSeek Harness';
+    return raw;
+  }
 
   function applyHostCtx(ctx) {
     if (!ctx) return;
@@ -2443,40 +2530,91 @@ html, body, #omf-mount {
   //    - Secondary: owning conversation (`mcpApp.sendMessage`) in `aux_pane`, plus optional custom OpenAI-compatible API.
   function createAntigravityAiSession(initialBridgeStatus) {
     const UUID_RE = /^[a-f0-9-]{8,64}$/i;
+    const EFFORT_LABELS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra', max: 'Max' };
     const FALLBACK_AG_FAMILIES = [
+      { provider: 'ag_bridge', model: 'auto', name: '跟随客户端', label: '跟随当前客户端模型', efforts: [], defaultEffort: '', slugByEffort: { default: 'auto' }, isAuto: true },
       { provider: 'ag_bridge', model: 'orchestrator-neon', name: 'Orchestrator (Neon)', label: 'Orchestrator (Neon)', efforts: [], defaultEffort: '', slugByEffort: { default: 'gemini-pro-orchestrator' } },
       { provider: 'ag_bridge', model: 'gemini-neon', name: 'Gemini Neon', label: 'Gemini Neon', efforts: [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'xhigh', label: 'Extra' }], defaultEffort: 'high', slugByEffort: { low: 'gemini-4-neon-low', medium: 'gemini-4-neon-medium', high: 'gemini-4-neon-high', xhigh: 'gemini-4-neon-xhigh' } },
       { provider: 'ag_bridge', model: 'gemini-carbon', name: 'Gemini Carbon', label: 'Gemini Carbon', efforts: [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], defaultEffort: 'high', slugByEffort: { low: 'gemini-4-carbon-low', medium: 'gemini-4-carbon-medium', high: 'gemini-4-carbon-high' } },
       { provider: 'ag_bridge', model: 'gemini-helium', name: 'Gemini Helium', label: 'Gemini Helium', efforts: [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'xhigh', label: 'Extra' }], defaultEffort: 'high', slugByEffort: { low: 'gemini-helium-low', medium: 'gemini-helium-medium', high: 'gemini-helium-high', xhigh: 'gemini-helium-xhigh' } },
       { provider: 'ag_bridge', model: 'gemini-hydrogen', name: 'Gemini Hydrogen', label: 'Gemini Hydrogen', efforts: [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'xhigh', label: 'Extra' }], defaultEffort: 'high', slugByEffort: { low: 'gemini-4-hydrogen-low', medium: 'gemini-4-hydrogen-medium', high: 'gemini-4-hydrogen-high', xhigh: 'gemini-4-hydrogen-xhigh' } },
+      { provider: 'ag_bridge', model: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash Lite', label: 'Gemini 3.5 Flash Lite', efforts: [], defaultEffort: '', slugByEffort: { default: 'gemini-3.5-flash-lite' } },
     ];
     const bs = (initialBridgeStatus && initialBridgeStatus.ok) ? initialBridgeStatus : {};
     let bridgeAvailable = Boolean(bs.bridgeAvailable);
     let clientModels = (Array.isArray(bs.clientModels) && bs.clientModels.length) ? bs.clientModels : FALLBACK_AG_FAMILIES;
+    let catalogSource = String(bs.catalogSource || (bridgeAvailable ? 'transcript+verified' : 'none'));
+    let defaultModelDisplay = String(bs.defaultModelDisplay || '');
+    let defaultClientModel = String(bs.defaultClientModel || '');
+    let agyAvailable = Boolean(bs.agyAvailable);
+
+    function normModelSlug(slug) {
+      return String(slug || '').trim().replace(/-tiered-(low|medium|high|xhigh|max)$/i, '-$1');
+    }
+
+    function prettyModelLabel(slug) {
+      const s = normModelSlug(slug);
+      if (!s) return '';
+      if (s === 'auto') return defaultModelDisplay ? ('跟随客户端 · ' + defaultModelDisplay) : '跟随客户端';
+      for (const fam of clientModels) {
+        if (fam.isAuto) continue;
+        const sbe = fam.slugByEffort || {};
+        if (fam.model === s) return fam.name || s;
+        for (const k of Object.keys(sbe)) {
+          if (normModelSlug(sbe[k]) === s) {
+            const effLabel = (k === 'default' || !k) ? '' : (EFFORT_LABELS[k] || k);
+            return (fam.name || fam.model) + (effLabel ? (' (' + effLabel + ')') : '');
+          }
+        }
+      }
+      const m = s.match(/^(.+?)-(xhigh|high|medium|low|max)$/i);
+      const base = m ? m[1] : s;
+      const eff = m ? m[2].toLowerCase() : '';
+      let disp = base;
+      const cm = base.match(/^claude-([a-z]+)-(\d+)-(\d+)(.*)$/i);
+      const gm = base.match(/^gemini-(?:\d+(?:\.\d+)?-)?([a-z0-9-]+)$/i);
+      if (cm) disp = 'Claude ' + cm[1].charAt(0).toUpperCase() + cm[1].slice(1) + ' ' + cm[2] + '.' + cm[3] + (/think/i.test(cm[4]) ? ' (thinking)' : '');
+      else if (gm) disp = 'Gemini ' + gm[1].split('-').map(w => w ? (w.charAt(0).toUpperCase() + w.slice(1)) : w).join(' ');
+      return disp + (eff ? (' (' + (EFFORT_LABELS[eff] || eff) + ')') : '');
+    }
 
     function findFamilyForSlug(slug) {
-      const s = String(slug || '').trim();
+      const s = normModelSlug(slug);
+      if (!s || s === 'auto' || s === 'default') {
+        const autoFam = clientModels.find(m => m.model === 'auto' || m.isAuto);
+        if (autoFam) return { family: autoFam.model, effort: '' };
+      }
       for (const fam of clientModels) {
         if (fam.model === s) return { family: fam.model, effort: fam.defaultEffort || '' };
         const sbe = fam.slugByEffort || {};
         for (const k of Object.keys(sbe)) {
-          if (sbe[k] === s) return { family: fam.model, effort: k === 'default' ? '' : k };
+          if (normModelSlug(sbe[k]) === s) return { family: fam.model, effort: k === 'default' ? '' : k };
         }
       }
+      const autoFam = clientModels.find(m => m.model === 'auto' || m.isAuto);
+      if (autoFam) return { family: autoFam.model, effort: '' };
       const first = clientModels[1] || clientModels[0];
       return { family: first.model, effort: first.defaultEffort || '' };
     }
 
     function resolveAgSelection(family, effort) {
       const fam = clientModels.find(m => m.model === family) || clientModels[0];
-      if (!fam) return { family: 'gemini-neon', effort: 'high', slug: 'gemini-4-neon-high', display: 'Gemini Neon (High)' };
+      if (!fam) return { family: 'auto', effort: '', slug: 'auto', display: defaultModelDisplay ? ('跟随客户端 · ' + defaultModelDisplay) : '跟随客户端' };
+      if (fam.isAuto || fam.model === 'auto') {
+        return {
+          family: 'auto',
+          effort: '',
+          slug: 'auto',
+          display: fam.name || (defaultModelDisplay ? ('跟随客户端 · ' + defaultModelDisplay) : '跟随客户端'),
+        };
+      }
       const effs = Array.isArray(fam.efforts) ? fam.efforts : [];
       const sbe = fam.slugByEffort || {};
       if (!effs.length) {
         const slug = sbe.default || fam.model;
         return { family: fam.model, effort: '', slug, display: fam.name || fam.model };
       }
-      let chosenEff = effs.some(e => e.id === effort) ? effort : (fam.defaultEffort || effs[effs.length - 1].id);
+      const chosenEff = effs.some(e => e.id === effort) ? effort : (fam.defaultEffort || effs[effs.length - 1].id);
       const effObj = effs.find(e => e.id === chosenEff) || effs[0];
       const slug = sbe[chosenEff] || (effObj && effObj.slug) || fam.model;
       return {
@@ -2487,7 +2625,7 @@ html, body, #omf-mount {
       };
     }
 
-    const initParsed = findFamilyForSlug(bs.selectedAgModel || bs.defaultClientModel || 'gemini-4-neon-high');
+    const initParsed = findFamilyForSlug(bs.selectedAgModel || 'auto');
     let selectedAgFamily = initParsed.family;
     let selectedAgEffort = initParsed.effort;
     let llmConfig = bs.llmConfig || { configured: false, provider: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', availableModels: ['deepseek-chat', 'deepseek-reasoner'], presets: {} };
@@ -2505,24 +2643,33 @@ html, body, #omf-mount {
     let streamingText = '';
     let streamingReasoning = '';
     let streamingTools = [];
+    let streamingActualModel = '';
     let error = null;
     let recentSessions = [];
     let pollTimer = null;
     let bridgeRetryTimer = null;
+    let modelSyncTimer = null;
     let bridgeRetryAttempts = 0;
     const sentImagesByText = new Map();
+    const requestedSlugByConvId = new Map();
     let pendingSendPayload = null;
     const listeners = new Set();
 
     const notify = () => { listeners.forEach(fn => { try { fn(); } catch (_e) {} }); };
     const stopPoll = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
     const stopBridgeRetry = () => { if (bridgeRetryTimer) { clearTimeout(bridgeRetryTimer); bridgeRetryTimer = null; } };
+    const stopModelSync = () => { if (modelSyncTimer) { clearInterval(modelSyncTimer); modelSyncTimer = null; } };
 
-    async function refreshBridgeStatus(forceSwitch) {
+    async function refreshBridgeStatus(forceSwitch, forceRefreshCatalog, silentIfUnchanged) {
       try {
-        const r = await callMcpTool('app_ai_tutor', { action: 'bridge_status' });
+        const prevKey = bridgeAvailable + '|' + defaultClientModel + '|' + defaultModelDisplay;
+        const r = await callMcpTool('app_ai_tutor', { action: 'bridge_status', refresh: Boolean(forceRefreshCatalog) });
         if (r && r.ok) {
           if (r.llmConfig) llmConfig = r.llmConfig;
+          if (r.catalogSource) catalogSource = String(r.catalogSource);
+          if (r.defaultModelDisplay != null) defaultModelDisplay = String(r.defaultModelDisplay);
+          if (r.defaultClientModel != null) defaultClientModel = String(r.defaultClientModel);
+          if (r.agyAvailable != null) agyAvailable = Boolean(r.agyAvailable);
           if (r.bridgeAvailable) {
             const wasOff = !bridgeAvailable;
             bridgeAvailable = true;
@@ -2531,17 +2678,37 @@ html, body, #omf-mount {
               clientModels = r.clientModels;
             }
             if (wasOff || forceSwitch) {
-              const p = findFamilyForSlug(r.selectedAgModel || r.defaultClientModel || 'gemini-4-neon-high');
+              const p = findFamilyForSlug(r.selectedAgModel || 'auto');
               selectedAgFamily = p.family;
               selectedAgEffort = p.effort;
               selectedMode = 'ag_bridge';
+            } else {
+              const p = findFamilyForSlug('auto');
+              selectedAgFamily = p.family;
+              selectedAgEffort = p.effort;
             }
-            notify();
+            const nextKey = bridgeAvailable + '|' + defaultClientModel + '|' + defaultModelDisplay;
+            if (!silentIfUnchanged || nextKey !== prevKey) notify();
             return true;
           }
         }
       } catch (_e) {}
       return false;
+    }
+
+    // Live-sync displayed client model whenever user switches models in Antigravity main chat
+    const syncModelNow = () => {
+      try {
+        if (typeof document !== 'undefined' && document.hidden) return;
+      } catch (_e) {}
+      if (bridgeAvailable) refreshBridgeStatus(false, true, true);
+    };
+    modelSyncTimer = setInterval(syncModelNow, 3500);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', syncModelNow);
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', syncModelNow);
     }
 
     function scheduleBridgeRetry() {
@@ -2565,77 +2732,43 @@ html, body, #omf-mount {
 
     function buildModelState() {
       const models = [];
-      const cfgOk = Boolean(llmConfig && llmConfig.configured);
-      const availDirect = Array.isArray(llmConfig && llmConfig.availableModels) && llmConfig.availableModels.length
-        ? llmConfig.availableModels
-        : (llmConfig && llmConfig.model ? [llmConfig.model] : []);
-
-      // 1. Auto-detected Antigravity Client Model Families (exact match to main chat + separate Thinking Effort picker!)
-      if (bridgeAvailable) {
-        clientModels.forEach((m) => {
-          models.push({
-            provider: 'ag_bridge',
-            model: m.model,
-            name: m.name || m.model,
-            label: m.label || m.name || m.model,
-            efforts: Array.isArray(m.efforts) ? m.efforts : [],
-            defaultEffort: m.defaultEffort || '',
-          });
-        });
-      }
-
-      // 2. Owning Conversation Option (available in aux_pane)
+      // 1. In conversation side pane (aux_pane), ALWAYS prioritize native owning conversation:
+      //    this genuinely follows the live model dropdown even BEFORE a message is sent!
       if (canUseAntigravityNative()) {
+        const label = '跟随当前对话 · ' + hostLabel;
         models.push({
           provider: 'antigravity',
           model: 'native',
-          name: '左侧主对话',
-          label: '💬 发送到左侧主对话（同步上下文）',
+          name: label,
+          label,
+          tip: '实时直连 ' + hostLabel + ' 当前对话，切换主对话框模型立即生效',
         });
+        return { models, currentModel: { provider: 'antigravity', model: 'native' }, currentEffort: '' };
       }
 
-      // 3. Optional Custom OpenAI-compatible Direct Models (if user configured)
-      if (cfgOk) {
-        availDirect.forEach((m) => {
-          models.push({
-            provider: 'direct',
-            model: m,
-            name: '自定义 · ' + m,
-            label: '🚀 自定义 API · ' + m,
-          });
-        });
-      }
-
-      // 4. Optional Config Entry
-      if (!bridgeAvailable && !canUseAntigravityNative() && !cfgOk) {
+      // 2. In global full-page view (no owning conversation), Antigravity offers no API to read
+      //    the UI model dropdown before a turn runs; honestly label this as the latest main chat model.
+      if (bridgeAvailable) {
+        const autoLabel = defaultModelDisplay ? ('最近对话 · ' + defaultModelDisplay) : '最近主对话模型';
         models.push({
-          provider: 'guide',
-          model: 'unconfigured',
-          name: bridgeRetryAttempts < 3 ? '连接客户端模型…' : '重试连接客户端模型',
-          label: bridgeRetryAttempts < 3 ? '正在连接 Antigravity 客户端模型…' : '↻ 重新连接 Antigravity 客户端模型',
+          provider: 'ag_bridge',
+          model: 'auto',
+          name: autoLabel,
+          label: autoLabel,
+          efforts: [],
+          defaultEffort: '',
+          tip: '全局视图未绑定主对话，受宿主 API 限制仅能读取最近一次主对话使用的模型' + (defaultModelDisplay ? ('：' + defaultModelDisplay) : '') + '。如需实时同步下拉框，请在对话右侧打开「刷题」面板。',
         });
+        return { models, currentModel: { provider: 'ag_bridge', model: 'auto' }, currentEffort: '' };
       }
-      models.push({
-        provider: 'config',
-        model: '__open_llm_modal__',
-        name: '⚙ 第三方 API（可选）…',
-        label: cfgOk ? '⚙ 修改第三方 API 设置…' : '⚙ 配置第三方 API（可选）…',
-      });
 
-      let currentModel = null;
-      let currentEffort = '';
-      if (selectedMode === 'ag_bridge' && bridgeAvailable) {
-        const r = resolveAgSelection(selectedAgFamily, selectedAgEffort);
-        currentModel = { provider: 'ag_bridge', model: r.family };
-        currentEffort = r.effort;
-      } else if (selectedMode === 'antigravity' && canUseAntigravityNative()) {
-        currentModel = { provider: 'antigravity', model: 'native' };
-      } else if (selectedMode === 'direct' && cfgOk) {
-        currentModel = { provider: 'direct', model: selectedDirectModel || llmConfig.model };
-      } else if (models.length) {
-        currentModel = { provider: models[0].provider, model: models[0].model };
-      }
-      return { models, currentModel, currentEffort };
+      models.push({
+        provider: 'guide',
+        model: 'unconfigured',
+        name: bridgeRetryAttempts < 3 ? '正在连接客户端…' : '↻ 重试连接客户端',
+        label: bridgeRetryAttempts < 3 ? ('正在连接 ' + hostLabel + '…') : ('↻ 重新连接 ' + hostLabel),
+      });
+      return { models, currentModel: { provider: 'guide', model: 'unconfigured' }, currentEffort: '' };
     }
 
     // ---- Floating In-Page LLM Config Modal Controller ----
@@ -2708,8 +2841,8 @@ html, body, #omf-mount {
       modalProvider = (llmConfig && llmConfig.provider) || 'deepseek';
       if (tipEl) {
         tipEl.innerHTML = canUseAntigravityNative()
-          ? '💡 当前已在对话侧栏，默认即可 <strong>免配置直连 Antigravity 对话</strong>；如希望在左侧栏全屏刷题或侧栏使用独立模型极速流式回复，可在此配置任意 OpenAI 兼容接口。'
-          : '💡 当前为左侧栏 <strong>全屏刷题视图</strong>（未绑定具体对话）。配置任意 OpenAI 兼容 API（或本地 Ollama 免 Key）即可在此侧栏直接流式对话；如不想填 Key，在任意对话右侧点 <strong>+ → 刷题</strong> 即可免配置直连 Antigravity。';
+          ? ('💡 当前已在 <strong>' + hostLabel + '</strong> 宿主面板中，默认即可 <strong>免配置直接使用宿主当前模型</strong>；如需独立侧栏极速流式回复，也可配置任意 OpenAI 兼容接口。')
+          : ('💡 当前为独立视图（未绑定主对话）。配置任意 OpenAI 兼容 API（DeepSeek / Gemini / OpenAI / 本地 Ollama 免 Key）即可直接流式对话；或在 <strong>' + hostLabel + '</strong> 对话右侧打开「刷题」即可免 Key 直连宿主模型。');
       }
       const presets = getPresets();
       const curP = presets[modalProvider] || FALLBACK_PRESETS.deepseek;
@@ -2735,7 +2868,7 @@ html, body, #omf-mount {
         messages = [...messages, {
           id: 'a_' + Date.now(),
           role: 'assistant',
-          text: '当前在左侧栏 **全屏刷题视图**，尚未配置直连模型 API。\n\n你有两种方式立刻开启右侧直接对话：\n1. 点击输入框右上角 **⚙ 配置直连 API**，填入 DeepSeek / Gemini / OpenAI 兼容 Key（或本地 Ollama 免 Key）；\n2. 在任意 Antigravity 对话右侧点击 **`+ → 刷题`**（或直接对助手说「打开刷题工作台」），即可 **免 API Key 直接在侧栏对话**。',
+          text: '当前处于独立刷题视图，尚未检测到可用客户端桥接或直连 API。\n\n你有两种方式立刻开启右侧直接对话：\n1. 点击模型菜单中的 **⚙ 配置第三方 API**，填入 DeepSeek / Gemini / OpenAI 兼容 Key（或本地 Ollama 免 Key）；\n2. 在 **' + hostLabel + '** 对话中打开「刷题」辅助面板，即可 **免 API Key 直接使用宿主当前模型**。',
         }];
         notify();
       } else if (cancelled) {
@@ -2841,7 +2974,9 @@ html, body, #omf-mount {
       return idx >= 0 ? s.slice(idx + USER_PROMPT_MARKER.length).trim() : s.trim();
     }
 
-    function mapServerMessages(rawMsgs) {
+    function mapServerMessages(rawMsgs, convId) {
+      const reqSlug = convId ? (requestedSlugByConvId.get(String(convId)) || '') : '';
+      const reqNorm = normModelSlug(reqSlug);
       return (Array.isArray(rawMsgs) ? rawMsgs : []).map((m, i) => {
         if (m.role === 'user') {
           const clean = stripVisiblePrompt(m.content != null ? m.content : m.text);
@@ -2851,12 +2986,22 @@ html, body, #omf-mount {
         const tools = Array.isArray(m.tools)
           ? m.tools
           : (Array.isArray(m.toolCalls) ? m.toolCalls.map(t => (String(t).startsWith('调用工具:') ? t : ('调用工具: ' + t))) : []);
+        const actualRaw = String(m.actualModel || '').trim();
+        const actualNorm = normModelSlug(actualRaw);
+        const modelLabel = actualNorm ? prettyModelLabel(actualNorm) : '';
+        let fallbackNotice = '';
+        if (reqNorm && reqNorm !== 'auto' && actualNorm && actualNorm !== reqNorm && i === (rawMsgs.length - 1)) {
+          fallbackNotice = '请求 ' + prettyModelLabel(reqNorm) + ' 不可用，实际生效：' + modelLabel;
+        }
         return {
           id: m.id || ('a_' + i),
           role: 'assistant',
           text: m.content != null ? m.content : (m.text || ''),
           reasoning: m.thinking != null ? m.thinking : (m.reasoning || ''),
           tools,
+          actualModel: actualNorm,
+          modelLabel,
+          fallbackNotice,
         };
       });
     }
@@ -2866,9 +3011,10 @@ html, body, #omf-mount {
       try {
         const r = await callMcpTool('app_ai_tutor', { action: 'read_transcript', conversationId: sid });
         if (!r || !r.ok) return false;
-        const mapped = mapServerMessages(r.messages);
+        const mapped = mapServerMessages(r.messages, sid);
         if (mapped.length > 0 || !running) messages = mapped;
         running = Boolean(r.running);
+        streamingActualModel = running ? normModelSlug(r.actualModel || '') : '';
         streamingText = running ? String(r.streamingText || '') : '';
         streamingReasoning = running ? String(r.streamingReasoning || '') : '';
         streamingTools = running && Array.isArray(r.streamingTools) ? r.streamingTools : [];
@@ -2902,7 +3048,7 @@ html, body, #omf-mount {
             conversationId: activeAgConvId || '',
           });
           if (!r || !r.ok || !r.found) return;
-          const mapped = mapServerMessages(r.messages);
+          const mapped = mapServerMessages(r.messages, r.conversationId || activeAgConvId || '');
           const userCount = mapped.filter(m => m.role === 'user').length;
           if (userCount < expectedUserTurns) return; // Wait for the newly sent turn to flush to transcript.jsonl
 
@@ -2910,6 +3056,7 @@ html, body, #omf-mount {
           if (activeAgConvId) sessionId = 'ag_s:' + activeAgConvId + ':' + myDrawerSid;
           messages = mapped;
           running = Boolean(r.running);
+          streamingActualModel = running ? normModelSlug(r.actualModel || '') : '';
           streamingText = running ? String(r.streamingText || '') : '';
           streamingReasoning = running ? String(r.streamingReasoning || '') : '';
           streamingTools = running && Array.isArray(r.streamingTools) ? r.streamingTools : [];
@@ -2944,12 +3091,13 @@ html, body, #omf-mount {
         try {
           const r = await callMcpTool('app_ai_tutor', { action: 'read_transcript', conversationId: targetCid });
           if (!r || !r.ok) return;
-          const mapped = mapServerMessages(r.messages);
+          const mapped = mapServerMessages(r.messages, targetCid);
           const userCount = mapped.filter(m => m.role === 'user').length;
           if (userCount < expectedUserTurns) return;
 
           messages = mapped;
           running = Boolean(r.running);
+          streamingActualModel = running ? normModelSlug(r.actualModel || '') : '';
           streamingText = running ? String(r.streamingText || '') : '';
           streamingReasoning = running ? String(r.streamingReasoning || '') : '';
           streamingTools = running && Array.isArray(r.streamingTools) ? r.streamingTools : [];
@@ -3019,6 +3167,7 @@ html, body, #omf-mount {
           streamingText,
           streamingReasoning,
           streamingTools,
+          actualModelLabel: streamingActualModel ? prettyModelLabel(streamingActualModel) : '',
           error,
           sessionId,
           models: ms.models,
@@ -3037,11 +3186,21 @@ html, body, #omf-mount {
           notify();
           return false;
         }
+        if (sel.provider === 'ag_refresh') {
+          const ok = await refreshBridgeStatus(false, true);
+          notify();
+          if (ok) {
+            const cnt = clientModels.filter(m => !m.isAuto).length;
+            const srcName = catalogSource === 'agy-cli' ? 'agy CLI' : '实测+历史';
+            return '已刷新 ' + cnt + ' 个模型（' + srcName + '）';
+          }
+          return false;
+        }
         if (sel.provider === 'guide') {
           const ok = await refreshBridgeStatus(true);
-          if (!ok) openLlmModal(null);
+          error = ok ? null : ('暂未检测到 ' + hostLabel + ' 客户端桥接，请稍后点击重试。');
           notify();
-          return ok ? resolveAgSelection(selectedAgFamily, selectedAgEffort).display : false;
+          return ok ? (defaultModelDisplay ? ('跟随客户端 · ' + defaultModelDisplay) : '跟随当前客户端') : false;
         }
         if (sel.provider === 'ag_bridge' && bridgeAvailable) {
           selectedMode = 'ag_bridge';
@@ -3081,12 +3240,14 @@ html, body, #omf-mount {
       async openSession(sid) {
         if (!sid) return false;
         stopPoll();
+        activeAgConvId = null;
         activeDirectRunId = null;
         sessionId = sid;
         error = null;
         streamingText = '';
         streamingReasoning = '';
         streamingTools = [];
+        streamingActualModel = '';
         if (String(sid).startsWith('omf_direct_')) {
           activeDrawerSid = null;
           if (llmConfig && llmConfig.configured) selectedMode = 'direct';
@@ -3129,6 +3290,7 @@ html, body, #omf-mount {
         streamingText = '';
         streamingReasoning = '';
         streamingTools = [];
+        streamingActualModel = '';
         error = null;
         notify();
       },
@@ -3143,6 +3305,7 @@ html, body, #omf-mount {
         streamingText = '';
         streamingReasoning = '';
         streamingTools = [];
+        streamingActualModel = '';
         notify();
       },
       async send(payload) {
@@ -3153,14 +3316,13 @@ html, body, #omf-mount {
         const imgs = Array.isArray(imageDataUrls) ? imageDataUrls.slice(0, 4) : [];
         if (imgs.length) sentImagesByText.set(promptText, imgs);
 
-        if (!bridgeAvailable && selectedMode !== 'antigravity') {
+        const useNative = canUseAntigravityNative();
+        if (!useNative && !bridgeAvailable) {
           await refreshBridgeStatus(true);
         }
-        const useBridge = selectedMode === 'ag_bridge' && bridgeAvailable;
-        const useNative = selectedMode === 'antigravity' && canUseAntigravityNative();
+        const useBridge = !useNative && bridgeAvailable;
 
-        // ===== Engine 0 (Default Zero-Config): Antigravity Built-In Client Models via Official Sidecar Bridge =====
-        // Works seamlessly in BOTH full-page left sidebar (`global`) AND side pane (`aux_pane`) with zero API keys!
+        // ===== Engine 0 (Global View Fallback): Latest Main Chat Model via Sidecar Bridge =====
         if (useBridge) {
           const existingCid = (sessionId && UUID_RE.test(String(sessionId))) ? String(sessionId) : '';
           const prevUserTurns = messages.filter(m => m.role === 'user').length;
@@ -3171,9 +3333,8 @@ html, body, #omf-mount {
           const prefix = (contextPrefix ? (contextPrefix + imgNote) : imgNote.trim()).trim();
           const fullPrompt = ((prefix ? (prefix + '\n\n') : '') + USER_PROMPT_MARKER + '\n' + promptText).trim();
           const sentAt = Date.now();
-          const resolved = resolveAgSelection(selectedAgFamily, selectedAgEffort);
-          const chosenModel = resolved.slug;
-          const modelDisplay = resolved.display;
+          const chosenModel = 'auto';
+          const modelDisplay = defaultModelDisplay ? ('最近主对话模型 · ' + defaultModelDisplay) : '最近主对话模型';
 
           messages = [...messages, { id: 'u_' + sentAt, role: 'user', text: promptText, imageDataUrls: imgs }];
           running = true;
@@ -3199,6 +3360,12 @@ html, body, #omf-mount {
               return;
             }
             sessionId = res.conversationId;
+            if (chosenModel && chosenModel !== 'auto') {
+              requestedSlugByConvId.set(String(res.conversationId), normModelSlug(res.resolvedModel || chosenModel));
+            } else {
+              requestedSlugByConvId.delete(String(res.conversationId));
+            }
+            if (res.resolvedModel) streamingActualModel = normModelSlug(res.resolvedModel);
             notify();
             startBridgeTranscriptPoll(res.conversationId, prevUserTurns + 1);
             return;
@@ -3230,7 +3397,7 @@ html, body, #omf-mount {
           running = true;
           streamingText = '';
           streamingReasoning = '';
-          streamingTools = ['已送达 Antigravity，正在思考…'];
+          streamingTools = ['已送达 ' + hostLabel + '，正在思考…'];
           notify();
 
           try {
@@ -3258,54 +3425,23 @@ html, body, #omf-mount {
           }
         }
 
-        // ===== Engine 2: Built-In Direct Streaming LLM (works in Global Full-Page View & aux_pane!) =====
-        if (!llmConfig || !llmConfig.configured) {
-          openLlmModal(payload);
-          return;
-        }
-
-        const sentAt = Date.now();
-        messages = [...messages, { id: 'u_' + sentAt, role: 'user', text: promptText, imageDataUrls: imgs }];
-        running = true;
-        streamingText = '';
-        streamingReasoning = '';
-        streamingTools = [];
+        // No bridge and no native host conversation available
+        error = '暂未连接到 ' + hostLabel + ' 客户端模型，请点击左下角重试连接，或在对话右侧打开「刷题」面板。';
         notify();
-
-        try {
-          const res = await callMcpTool('app_ai_tutor', {
-            action: 'direct_chat_start',
-            sessionId: (sessionId && String(sessionId).startsWith('omf_direct_')) ? sessionId : '',
-            visiblePrompt: promptText,
-            contextPrefix: contextPrefix || '',
-            imageDataUrls: imgs,
-            title: title || ('刷题助教 · ' + promptText.slice(0, 20)),
-            model: selectedDirectModel || llmConfig.model,
-          });
-          if (res && res.needConfig) {
-            running = false;
-            messages = messages.slice(0, -1);
-            notify();
-            openLlmModal(payload);
-            return;
-          }
-          if (!res || !res.ok || !res.runId) {
-            running = false;
-            error = '启动直连对话失败：' + ((res && res.error) || '未知错误');
-            notify();
-            return;
-          }
-          sessionId = res.sessionId;
-          activeDirectRunId = res.runId;
-          notify();
-          startDirectPoll(res.runId);
-        } catch (e) {
-          running = false;
-          error = '直连请求异常：' + (e && e.message ? e.message : String(e));
-          notify();
-        }
+        return;
       },
-      dispose() { stopPoll(); stopBridgeRetry(); listeners.clear(); },
+      dispose() {
+        stopPoll();
+        stopBridgeRetry();
+        stopModelSync();
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('focus', syncModelNow);
+        }
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          document.removeEventListener('visibilitychange', syncModelNow);
+        }
+        listeners.clear();
+      },
     };
     return controller;
   }
@@ -3327,6 +3463,25 @@ html, body, #omf-mount {
     try {
       await mcpApp.connect();
       hostCaps = mcpApp.getHostCapabilities() || {};
+      const hostVer = (typeof mcpApp.getHostVersion === 'function') ? mcpApp.getHostVersion() : null;
+      hostLabel = detectHostLabel(hostVer);
+      window.__OMF_SYNC_HOST_CTX__ = {
+        supported: Boolean(hostCaps && hostCaps.updateModelContext && typeof mcpApp.updateModelContext === 'function'),
+        hostLabel,
+        push: async (summaryText) => {
+          try {
+            if (!hostCaps || !hostCaps.updateModelContext || typeof mcpApp.updateModelContext !== 'function') return false;
+            const txt = String(summaryText || '').trim();
+            if (!txt) return false;
+            await mcpApp.updateModelContext({
+              content: [{ type: 'text', text: '[oh-my-finals 当前上下文] ' + txt }],
+            });
+            return true;
+          } catch (_e) {
+            return false;
+          }
+        },
+      };
       applyHostCtx(mcpApp.getHostContext());
       const [st, brSt] = await Promise.all([
         callMcpTool('app_get_state', {}).catch(() => null),

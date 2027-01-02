@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "workbench": {
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/oh-my-finals-mcp"
+      ]
+    }
+  }
+}

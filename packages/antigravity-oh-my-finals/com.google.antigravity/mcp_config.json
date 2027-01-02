@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "workbench": {
+      "timeoutSeconds": 120
+    }
+  }
+}

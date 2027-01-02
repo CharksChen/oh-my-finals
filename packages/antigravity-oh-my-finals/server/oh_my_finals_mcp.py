@@ -1174,6 +1174,7 @@ TOOLS: list[dict[str, Any]] = [
             "keepExistingKey": {"type": "boolean"},
             "clearApiKey": {"type": "boolean"},
             "model": {"type": "string"},
+            "refresh": {"type": "boolean"},
             "limit": {"type": "integer"},
         }},
         "_meta": {"ui": {"visibility": ["app"]}},
@@ -1259,40 +1260,49 @@ def _call_tutor_bridge(req: dict[str, Any], timeout: float = 35.0) -> dict[str, 
     return None
 
 
-def _get_bridge_status() -> dict[str, Any]:
-    ping = _call_tutor_bridge({"action": "ping"}, timeout=3.0)
-    prefs = load_prefs()
+def _normalize_model_slug(model_id: str) -> str:
+    m = str(model_id or "").strip()
+    return re.sub(r"-tiered-(low|medium|high|xhigh|max)$", r"-\1", m, flags=re.I)
+
+
+def _get_bridge_status(force_refresh: bool = False) -> dict[str, Any]:
+    ping = _call_tutor_bridge({"action": "ping", "refresh": force_refresh}, timeout=4.0)
     if ping and ping.get("ok") and ping.get("hasAgentApi"):
         default_model = str(ping.get("defaultClientModel") or "gemini-4-neon-high").strip()
-        models = ping.get("clientModels") if isinstance(ping.get("clientModels"), list) else []
-        saved_model = str(prefs.get("selectedAgModel") or "").strip()
-        known_slugs: set[str] = set()
-        for m in models:
-            if not isinstance(m, dict):
-                continue
-            if m.get("model"):
-                known_slugs.add(str(m["model"]))
-            sbe = m.get("slugByEffort")
-            if isinstance(sbe, dict):
-                for v in sbe.values():
-                    if v:
-                        known_slugs.add(str(v))
-        selected = saved_model if (saved_model and (not known_slugs or saved_model in known_slugs)) else default_model
+        default_display = str(ping.get("defaultModelDisplay") or default_model).strip()
+        auto_entry = {
+            "provider": "ag_bridge",
+            "model": "auto",
+            "name": f"最近对话 · {default_display}" if default_display else "最近主对话模型",
+            "label": f"最近主对话模型（{default_display}）" if default_display else "最近主对话模型",
+            "efforts": [],
+            "defaultEffort": "",
+            "slugByEffort": {"default": "auto"},
+            "isAuto": True,
+        }
         return {
             "ok": True,
             "bridgeAvailable": True,
             "defaultClientModel": default_model,
+            "defaultModelDisplay": default_display,
             "defaultFamily": str(ping.get("defaultFamily") or ""),
             "defaultEffort": str(ping.get("defaultEffort") or ""),
-            "selectedAgModel": selected,
-            "clientModels": models,
+            "catalogSource": "follow-client",
+            "agyAvailable": bool(ping.get("agyAvailable")),
+            "observedModels": ping.get("observedModels") or [],
+            "selectedAgModel": "auto",
+            "clientModels": [auto_entry],
             "llmConfig": _public_llm_config(),
         }
     return {
         "ok": True,
         "bridgeAvailable": False,
         "defaultClientModel": "gemini-4-neon-high",
-        "selectedAgModel": str(prefs.get("selectedAgModel") or "gemini-4-neon-high"),
+        "defaultModelDisplay": "",
+        "catalogSource": "none",
+        "agyAvailable": False,
+        "observedModels": [],
+        "selectedAgModel": "auto",
         "clientModels": [],
         "llmConfig": _public_llm_config(),
     }
@@ -1429,6 +1439,7 @@ def _read_conversation_transcript(
                 "lastHasTools": False,
                 "lastHasContent": False,
                 "lastStep": step_idx,
+                "actualModel": "",
             }
             if matched and cleaned:
                 turns.append(cur_turn)
@@ -1437,6 +1448,9 @@ def _read_conversation_transcript(
             cur_turn["lastStatus"] = status
             cur_turn["lastStep"] = step_idx
             if rtype == "PLANNER_RESPONSE":
+                row_model = _normalize_model_slug(str(row.get("model") or ""))
+                if row_model:
+                    cur_turn["actualModel"] = row_model
                 content = str(row.get("content") or "")
                 thinking = str(row.get("thinking") or "")
                 trunc = row.get("truncated_fields") or []
@@ -1468,6 +1482,7 @@ def _read_conversation_transcript(
     streaming_text = ""
     streaming_reasoning = ""
     streaming_tools: list[str] = []
+    last_actual_model = ""
 
     ls_run_state = ""
     try:
@@ -1506,6 +1521,9 @@ def _read_conversation_transcript(
                     elif turn["lastHasTools"] or not turn["lastHasContent"]:
                         turn_running = True
 
+        if is_last and turn["actualModel"]:
+            last_actual_model = turn["actualModel"]
+
         if is_last and turn_running:
             running = True
             streaming_text = merged_content
@@ -1518,6 +1536,7 @@ def _read_conversation_transcript(
                 "content": merged_content,
                 "thinking": merged_thinking,
                 "toolCalls": merged_tools,
+                "actualModel": turn["actualModel"] or "",
                 "status": turn["lastStatus"],
                 "createdAt": turn["user"].get("createdAt") or "",
             })
@@ -1529,6 +1548,7 @@ def _read_conversation_transcript(
         "ok": True,
         "conversationId": cid,
         "drawerSid": drawer_sid or "",
+        "actualModel": last_actual_model,
         "messages": messages[-40:],
         "running": running,
         "streamingText": streaming_text,
@@ -2310,23 +2330,17 @@ def handle_ai_tutor_action(args: dict[str, Any]) -> dict[str, Any]:
     act = str(args.get("action") or "").strip()
     root = get_workspace_root()
     if act == "bridge_status":
-        return _get_bridge_status()
+        return _get_bridge_status(force_refresh=bool(args.get("refresh")))
     if act == "set_ag_model":
-        model = str(args.get("model") or "").strip()
-        if not model:
-            return {"ok": False, "error": "model is required"}
-        save_prefs({"selectedAgModel": model})
-        return {"ok": True, "selectedAgModel": model}
+        save_prefs({"selectedAgModel": "auto"})
+        return {"ok": True, "selectedAgModel": "auto"}
     if act == "bridge_send":
         prompt = str(args.get("prompt") or "").strip()
         if not prompt:
             return {"ok": False, "error": "提问内容不能为空"}
         cid = str(args.get("conversationId") or "").strip()
         title = str(args.get("title") or "oh-my-finals 刷题助教").strip()
-        model = str(args.get("model") or "").strip()
-        if not model:
-            st = _get_bridge_status()
-            model = str(st.get("selectedAgModel") or st.get("defaultClientModel") or "flash")
+        model = "auto"
         if cid and re.match(r"^[a-f0-9-]{8,64}$", cid, re.I):
             res = _call_tutor_bridge(
                 {"action": "send_message", "conversationId": cid, "prompt": prompt, "model": model},
@@ -2344,7 +2358,9 @@ def handle_ai_tutor_action(args: dict[str, Any]) -> dict[str, Any]:
         return {
             "ok": True,
             "conversationId": res.get("conversationId") or cid,
-            "model": model,
+            "requestedModel": res.get("requestedModel") or model,
+            "resolvedModel": res.get("resolvedModel") or model,
+            "model": res.get("resolvedModel") or model,
         }
     if act == "list_sessions":
         return _list_recent_sessions(int(args.get("limit") or 16))
@@ -2990,7 +3006,7 @@ def handle_message(msg: dict[str, Any]) -> None:
                 },
                 "serverInfo": {
                     "name": "oh-my-finals-workbench",
-                    "version": "3.0.0",
+                    "version": "3.1.0",
                 },
             }
         elif method == "ping":

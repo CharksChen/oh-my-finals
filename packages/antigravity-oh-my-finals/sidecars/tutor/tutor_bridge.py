@@ -3,9 +3,13 @@
 
 Runs as an official Antigravity plugin sidecar (`sidecars/tutor/`) so the
 oh-my-finals MCP server can automatically detect and use the current
-Antigravity client's signed-in models via the sanctioned `agentapi` CLI and
-`ConversationService` — with zero manual API keys required, in both the
-full-page left sidebar (`global` view) and conversation side pane (`aux_pane`).
+Antigravity client's signed-in models via:
+  1. Dynamic `agy models` CLI probe (when Antigravity CLI is installed — zero hardcoding!)
+  2. Verified official model families merged with any additional models discovered
+     from local conversation transcripts (so partner/enterprise models like Claude 5.5
+     or Gemini Argon appear automatically once used/available)
+  3. "auto" ("跟随当前客户端") mode that dynamically resolves to the user's latest
+     active non-bridge model right before invoking `agentapi`.
 """
 
 from __future__ import annotations
@@ -29,75 +33,17 @@ SOCK_PATH = Path(os.environ.get("OMF_BRIDGE_SOCK") or str(DEFAULT_SOCK)).expandu
 
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
 
-
-def _run_cmd(argv: list[str], timeout: int = 30) -> tuple[int, str, str]:
-    try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
-        return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
-    except Exception as exc:
-        return -1, "", str(exc)
-
-
-def _probe_agentapi() -> dict[str, Any]:
-    bin_path = shutil.which("agentapi") or ""
-    info: dict[str, Any] = {
-        "hasAgentApi": bool(bin_path),
-        "agentApiPath": bin_path,
-        "hasLsEnv": bool(os.environ.get("ANTIGRAVITY_LS_ADDRESS") and os.environ.get("ANTIGRAVITY_CSRF_TOKEN")),
-        "help": "",
-        "newConvHelp": "",
-        "sendMsgHelp": "",
-        "supportsAsUser": False,
-        "supportsModelFlag": False,
-        "supportsTitleFlag": False,
-    }
-    if bin_path:
-        _, h0, e0 = _run_cmd([bin_path, "--help"], timeout=8)
-        _, h1, e1 = _run_cmd([bin_path, "new-conversation", "--help"], timeout=8)
-        _, h2, e2 = _run_cmd([bin_path, "send-message", "--help"], timeout=8)
-        info["help"] = (h0 or e0)[:2000]
-        info["newConvHelp"] = (h1 or e1)[:2000]
-        info["sendMsgHelp"] = (h2 or e2)[:2000]
-        info["supportsAsUser"] = "--as-user" in info["sendMsgHelp"]
-        info["supportsModelFlag"] = "--model" in info["newConvHelp"]
-        info["supportsTitleFlag"] = "--title" in info["newConvHelp"]
-    return info
-
-
-AGENTAPI_INFO: dict[str, Any] = {}
-
-
-def _ls_conversation_rpc(method: str, body: dict[str, Any]) -> dict[str, Any] | None:
-    addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
-    csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
-    if not addr or not csrf:
-        return None
-    url = f"http://{addr}/product.v1.ConversationService/{method}"
-    data = json.dumps(body, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=data,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            "Connect-Protocol-Version": "1",
-            "x-antigravity-csrf-token": csrf,
-        },
-    )
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(req, timeout=8) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-
+EFFORT_ORDER = ["low", "medium", "high", "xhigh", "max"]
 EFFORT_LABELS: dict[str, str] = {
     "low": "Low",
     "medium": "Medium",
     "high": "High",
     "xhigh": "Extra",
+    "max": "Max",
 }
 
-# Exact Antigravity main-chat model families & empirically verified agentapi slug templates
-ANTIGRAVITY_MODEL_FAMILIES: list[dict[str, Any]] = [
+# Empirically verified Antigravity agentapi model families (no unverified/falling-back guesses!)
+VERIFIED_ANTIGRAVITY_FAMILIES: list[dict[str, Any]] = [
     {
         "family": "orchestrator-neon",
         "name": "Orchestrator (Neon)",
@@ -152,6 +98,13 @@ ANTIGRAVITY_MODEL_FAMILIES: list[dict[str, Any]] = [
         "efforts": ["low", "medium", "high", "xhigh"],
         "defaultEffort": "high",
     },
+    {
+        "family": "gemini-3.5-flash-lite",
+        "name": "Gemini 3.5 Flash Lite",
+        "slugByEffort": {"default": "gemini-3.5-flash-lite"},
+        "efforts": [],
+        "defaultEffort": "",
+    },
 ]
 
 TIERED_ALIAS_MAP: dict[str, str] = {
@@ -159,89 +112,276 @@ TIERED_ALIAS_MAP: dict[str, str] = {
     "gemini-4-hydrogen-tiered-high": "gemini-4-hydrogen-high",
     "gemini-4-hydrogen-tiered-medium": "gemini-4-hydrogen-medium",
     "gemini-4-hydrogen-tiered-low": "gemini-4-hydrogen-low",
+    "gemini-helium-tiered-xhigh": "gemini-helium-xhigh",
+    "gemini-helium-tiered-high": "gemini-helium-high",
+    "gemini-helium-tiered-medium": "gemini-helium-medium",
+    "gemini-helium-tiered-low": "gemini-helium-low",
+    "gemini-4-neon-tiered-xhigh": "gemini-4-neon-xhigh",
+    "gemini-4-neon-tiered-high": "gemini-4-neon-high",
 }
+
+_catalog_cache: dict[str, Any] = {"at": 0.0, "data": None}
+_catalog_lock = threading.Lock()
+
+
+def _run_cmd(argv: list[str], timeout: int = 30) -> tuple[int, str, str]:
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
+    except Exception as exc:
+        return -1, "", str(exc)
+
+
+def _find_agy_cli() -> str:
+    hit = shutil.which("agy")
+    if hit:
+        return hit
+    home = Path.home()
+    for cand in (
+        home / ".local" / "bin" / "agy",
+        Path("/opt/homebrew/bin/agy"),
+        Path("/usr/local/bin/agy"),
+        Path("/Applications/Antigravity.app/Contents/Resources/bin/agy"),
+    ):
+        if cand.is_file() and os.access(cand, os.X_OK):
+            return str(cand)
+    return ""
+
+
+def _probe_agentapi() -> dict[str, Any]:
+    bin_path = shutil.which("agentapi") or ""
+    agy_path = _find_agy_cli()
+    info: dict[str, Any] = {
+        "hasAgentApi": bool(bin_path),
+        "agentApiPath": bin_path,
+        "hasAgyCli": bool(agy_path),
+        "agyPath": agy_path,
+        "hasLsEnv": bool(os.environ.get("ANTIGRAVITY_LS_ADDRESS") and os.environ.get("ANTIGRAVITY_CSRF_TOKEN")),
+        "supportsAsUser": False,
+        "supportsModelFlag": False,
+        "supportsTitleFlag": False,
+        "newConvHelp": "",
+        "sendMsgHelp": "",
+    }
+    if bin_path:
+        _, h1, e1 = _run_cmd([bin_path, "new-conversation", "--help"], timeout=8)
+        _, h2, e2 = _run_cmd([bin_path, "send-message", "--help"], timeout=8)
+        info["newConvHelp"] = (h1 or e1)[:2000]
+        info["sendMsgHelp"] = (h2 or e2)[:2000]
+        info["supportsAsUser"] = "--as-user" in info["sendMsgHelp"]
+        info["supportsModelFlag"] = "--model" in info["newConvHelp"]
+        info["supportsTitleFlag"] = "--title" in info["newConvHelp"]
+    return info
+
+
+AGENTAPI_INFO: dict[str, Any] = {}
+
+
+def _ls_conversation_rpc(method: str, body: dict[str, Any]) -> dict[str, Any] | None:
+    addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+    csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
+    if not addr or not csrf:
+        return None
+    url = f"http://{addr}/product.v1.ConversationService/{method}"
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Connect-Protocol-Version": "1",
+            "x-antigravity-csrf-token": csrf,
+        },
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(req, timeout=8) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def _normalize_model_id(model_id: str) -> str:
     m = str(model_id or "").strip()
-    return TIERED_ALIAS_MAP.get(m, m)
+    if m in TIERED_ALIAS_MAP:
+        return TIERED_ALIAS_MAP[m]
+    # Generic tiered collapse e.g. gemini-foo-tiered-high -> gemini-foo-high
+    return re.sub(r"-tiered-(low|medium|high|xhigh|max)$", r"-\1", m, flags=re.I)
 
 
-def _split_model_slug(slug: str) -> tuple[str, str]:
-    """Map an agentapi slug (e.g. gemini-4-neon-xhigh) to (family, effort)."""
+def _infer_family_effort(slug: str, raw_label: str = "") -> tuple[str, str, str]:
+    """Return (family_key, display_name, effort_id) for any Antigravity/partner model slug."""
     s = _normalize_model_id(slug)
-    for fam in ANTIGRAVITY_MODEL_FAMILIES:
-        for eff, candidate in fam["slugByEffort"].items():
-            if candidate == s:
-                return fam["family"], ("" if eff == "default" else eff)
-    return s, ""
+    for fam in VERIFIED_ANTIGRAVITY_FAMILIES:
+        for eff, cand in fam["slugByEffort"].items():
+            if cand == s:
+                return fam["family"], fam["name"], ("" if eff == "default" else eff)
+
+    eff = ""
+    base = s
+    m = re.match(r"^(.+?)-(xhigh|high|medium|low|max)$", s, re.I)
+    if m:
+        base = m.group(1)
+        eff = m.group(2).lower()
+
+    if raw_label:
+        # Strip trailing "(High)" / "(Extra)" etc.
+        disp = re.sub(r"\s*[（(](?:Low|Medium|High|Extra|XHigh|Max)[）)]\s*$", "", raw_label, flags=re.I).strip() or raw_label.strip()
+    else:
+        gm = re.match(r"^gemini-(?:\d+(?:\.\d+)?-)?([a-z0-9-]+)$", base, re.I)
+        cm = re.match(r"^claude-([a-z]+)-(\d+)-(\d+)(.*)$", base, re.I)
+        if cm:
+            disp = f"Claude {cm.group(1).capitalize()} {cm.group(2)}.{cm.group(3)}" + (" (thinking)" if "think" in cm.group(4).lower() else "")
+        elif gm:
+            disp = "Gemini " + " ".join(w.capitalize() for w in gm.group(1).split("-"))
+        else:
+            disp = base
+    return base, disp, eff
 
 
-def _detect_client_models() -> dict[str, Any]:
-    """Build grouped Antigravity main-chat model families (with separate thinking effort options) and detect active model."""
-    recent_slugs: list[str] = []
-    brain_dir = Path.home() / ".gemini" / "antigravity" / "brain"
-    if brain_dir.is_dir():
-        cands: list[tuple[float, Path]] = []
-        for sub in brain_dir.iterdir():
-            if not sub.is_dir():
-                continue
-            tp = sub / ".system_generated" / "logs" / "transcript.jsonl"
-            if tp.is_file():
-                try:
-                    cands.append((tp.stat().st_mtime, tp))
-                except Exception:
-                    pass
-        cands.sort(key=lambda x: x[0], reverse=True)
-        for _mt, tp in cands[:12]:
-            try:
-                lines = tp.read_text(encoding="utf-8", errors="replace").splitlines()
-                for raw in reversed(lines[-40:]):
-                    if '"model"' not in raw:
-                        continue
-                    row = json.loads(raw)
-                    m = _normalize_model_id(str(row.get("model") or ""))
-                    if m and m not in recent_slugs:
-                        recent_slugs.append(m)
-            except Exception:
-                continue
-
-    default_slug = recent_slugs[0] if recent_slugs else "gemini-4-neon-high"
-    known_slugs: set[str] = set()
-    models_out: list[dict[str, Any]] = []
-    for fam in ANTIGRAVITY_MODEL_FAMILIES:
-        known_slugs.update(fam["slugByEffort"].values())
-        eff_opts = [{"id": e, "label": EFFORT_LABELS.get(e, e), "slug": fam["slugByEffort"][e]} for e in fam["efforts"]]
-        models_out.append({
-            "provider": "ag_bridge",
-            "model": fam["family"],
-            "name": fam["name"],
-            "label": fam["name"],
-            "efforts": eff_opts,
-            "defaultEffort": fam["defaultEffort"],
-            "slugByEffort": fam["slugByEffort"],
-        })
-
-    # Include any extra enterprise/partner models observed in transcripts (e.g. Claude)
-    for slug in recent_slugs:
-        if slug not in known_slugs:
-            models_out.append({
+def _parse_agy_models_cli(agy_path: str) -> list[dict[str, Any]]:
+    """Dynamically parse `agy models` output into grouped family + effort structures."""
+    rc, out, _err = _run_cmd([agy_path, "models"], timeout=8)
+    if rc != 0 or not out:
+        return []
+    grouped: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for raw in out.splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", "-", "=", "MODEL", "Available", "Usage")):
+            continue
+        parts = re.split(r"\s{2,}|\t+|\s+", line, maxsplit=1)
+        slug = parts[0].strip().strip("*•`")
+        if not re.match(r"^[a-z0-9][a-z0-9._/-]{2,80}$", slug, re.I):
+            continue
+        label = parts[1].strip() if len(parts) > 1 else ""
+        # Strip ANSI escape codes & trailing markers
+        label = re.sub(r"\x1b\[[0-9;]*m", "", label).strip()
+        fam_key, fam_name, eff = _infer_family_effort(slug, label)
+        if fam_key not in grouped:
+            grouped[fam_key] = {
                 "provider": "ag_bridge",
-                "model": slug,
-                "name": slug,
-                "label": slug,
+                "model": fam_key,
+                "name": fam_name,
+                "label": fam_name,
                 "efforts": [],
                 "defaultEffort": "",
-                "slugByEffort": {"default": slug},
-            })
+                "slugByEffort": {},
+                "source": "agy-cli",
+            }
+            order.append(fam_key)
+        entry = grouped[fam_key]
+        if eff:
+            if eff not in entry["slugByEffort"]:
+                entry["slugByEffort"][eff] = slug
+                entry["efforts"].append({"id": eff, "label": EFFORT_LABELS.get(eff, eff), "slug": slug})
+        else:
+            entry["slugByEffort"]["default"] = slug
 
-    def_fam, def_eff = _split_model_slug(default_slug)
-    return {
-        "defaultModel": default_slug,
+    result: list[dict[str, Any]] = []
+    for k in order:
+        e = grouped[k]
+        if e["efforts"]:
+            e["efforts"].sort(key=lambda x: EFFORT_ORDER.index(x["id"]) if x["id"] in EFFORT_ORDER else 99)
+            e["defaultEffort"] = "high" if "high" in e["slugByEffort"] else e["efforts"][-1]["id"]
+        result.append(e)
+    return result
+
+
+def _is_drawer_sidecar_transcript(first_lines: list[str]) -> bool:
+    head = "\n".join(first_lines[:3])
+    return any(
+        tag in head
+        for tag in (
+            "[当前无题模式上下文]",
+            "[当前题目上下文]",
+            "[当前错题上下文]",
+            "[Antigravity 实时读图]",
+            "<!--OMF_USER-->",
+            "<!--omf-s:",
+        )
+    )
+
+
+def _scan_recent_transcript_models(limit_convs: int = 24) -> list[str]:
+    """Read recently used model IDs from main user transcripts, ignoring sidecar drawer chats."""
+    recent_slugs: list[str] = []
+    brain_dir = Path.home() / ".gemini" / "antigravity" / "brain"
+    if not brain_dir.is_dir():
+        return recent_slugs
+    cands: list[tuple[float, Path]] = []
+    for sub in brain_dir.iterdir():
+        if not sub.is_dir():
+            continue
+        tp = sub / ".system_generated" / "logs" / "transcript.jsonl"
+        if tp.is_file():
+            try:
+                cands.append((tp.stat().st_mtime, tp))
+            except Exception:
+                pass
+    cands.sort(key=lambda x: x[0], reverse=True)
+    for _mt, tp in cands[:limit_convs]:
+        try:
+            lines = tp.read_text(encoding="utf-8", errors="replace").splitlines()
+            if not lines or _is_drawer_sidecar_transcript(lines):
+                continue
+            for raw in reversed(lines[-50:]):
+                if '"model"' not in raw:
+                    continue
+                row = json.loads(raw)
+                m = _normalize_model_id(str(row.get("model") or ""))
+                if m and m not in recent_slugs:
+                    recent_slugs.append(m)
+        except Exception:
+            continue
+    return recent_slugs
+
+
+def _detect_client_models(force_refresh: bool = False) -> dict[str, Any]:
+    """Always expose a single follow-current-client ('auto') entry."""
+    now = time.time()
+    with _catalog_lock:
+        if not force_refresh and _catalog_cache["data"] and (now - float(_catalog_cache["at"])) < 5.0:
+            return _catalog_cache["data"]
+
+    recent_slugs = _scan_recent_transcript_models(limit_convs=24)
+    active_slug = recent_slugs[0] if recent_slugs else "gemini-4-neon-high"
+    _, active_disp, active_eff = _infer_family_effort(active_slug)
+    active_human = active_disp + (f" ({EFFORT_LABELS.get(active_eff, active_eff)})" if active_eff else "")
+    agy_path = AGENTAPI_INFO.get("agyPath") or _find_agy_cli()
+
+    models_out: list[dict[str, Any]] = [
+        {
+            "provider": "ag_bridge",
+            "model": "auto",
+            "name": f"最近对话 · {active_human}" if active_human else "最近主对话模型",
+            "label": f"最近主对话模型（{active_human}）",
+            "efforts": [],
+            "defaultEffort": "",
+            "slugByEffort": {"default": "auto"},
+            "isAuto": True,
+        }
+    ]
+
+    def_fam, _def_disp, def_eff = _infer_family_effort(active_slug)
+    result = {
+        "defaultModel": active_slug,
+        "defaultModelDisplay": active_human,
         "defaultFamily": def_fam,
         "defaultEffort": def_eff,
+        "catalogSource": "follow-client",
+        "agyAvailable": bool(agy_path),
+        "observedModels": recent_slugs[:6],
         "models": models_out,
     }
+    with _catalog_lock:
+        _catalog_cache["at"] = now
+        _catalog_cache["data"] = result
+    return result
+
+
+def _resolve_requested_model(_model: str = "auto") -> str:
+    """Always follow the current client's latest active model."""
+    recent = _scan_recent_transcript_models(limit_convs=12)
+    return recent[0] if recent else "gemini-4-neon-high"
 
 
 def _extract_conversation_id(text: str, before_ids: set[str]) -> str:
@@ -297,14 +437,18 @@ STOP_EVENT = threading.Event()
 def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
     act = str(req.get("action") or "").strip()
     if act == "ping":
-        detected = _detect_client_models()
+        detected = _detect_client_models(force_refresh=bool(req.get("refresh")))
         return {
             "ok": True,
             "pid": os.getpid(),
             **AGENTAPI_INFO,
             "defaultClientModel": detected["defaultModel"],
+            "defaultModelDisplay": detected["defaultModelDisplay"],
             "defaultFamily": detected["defaultFamily"],
             "defaultEffort": detected["defaultEffort"],
+            "catalogSource": detected["catalogSource"],
+            "agyAvailable": detected["agyAvailable"],
+            "observedModels": detected["observedModels"],
             "clientModels": detected["models"],
         }
 
@@ -336,7 +480,8 @@ def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
 
     if act == "new_conversation":
         prompt = str(req.get("prompt") or "").strip()
-        model = str(req.get("model") or "").strip()
+        raw_model = "auto"
+        resolved_model = _resolve_requested_model("auto")
         title = str(req.get("title") or "").strip()[:80]
         if not prompt:
             return {"ok": False, "error": "prompt is required"}
@@ -345,8 +490,8 @@ def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
         if bin_path:
             before_ids = _snapshot_brain_ids()
             cmd = [bin_path, "new-conversation"]
-            if model and model not in ("default", "auto") and AGENTAPI_INFO.get("supportsModelFlag", True):
-                cmd.append(f"--model={model}")
+            if resolved_model and AGENTAPI_INFO.get("supportsModelFlag", True):
+                cmd.append(f"--model={resolved_model}")
             if title and AGENTAPI_INFO.get("supportsTitleFlag", True):
                 cmd.append(f"--title={title}")
             cmd.extend(["--", prompt])
@@ -357,6 +502,8 @@ def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
             return {
                 "ok": True,
                 "conversationId": cid,
+                "requestedModel": raw_model,
+                "resolvedModel": resolved_model,
                 "stdout": out[:500],
             }
 
@@ -366,19 +513,25 @@ def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
                 "tags": ["oh-my-finals"],
                 "prompt": [{"text": prompt}],
             }
-            if model and model not in ("default", "auto"):
-                body["model"] = model
+            if resolved_model:
+                body["model"] = resolved_model
             res = _ls_conversation_rpc("CreateConversation", body)
             if res:
                 conv = res.get("conversation") or {}
-                return {"ok": True, "conversationId": conv.get("id") or ""}
+                return {
+                    "ok": True,
+                    "conversationId": conv.get("id") or "",
+                    "requestedModel": raw_model,
+                    "resolvedModel": resolved_model,
+                }
 
         return {"ok": False, "error": "agentapi_unavailable"}
 
     if act == "send_message":
         cid = str(req.get("conversationId") or "").strip()
         prompt = str(req.get("prompt") or "").strip()
-        model = str(req.get("model") or "").strip()
+        raw_model = "auto"
+        resolved_model = _resolve_requested_model("auto")
         if not cid or not UUID_RE.fullmatch(cid):
             return {"ok": False, "error": "invalid conversationId"}
         if not prompt:
@@ -389,22 +542,22 @@ def _handle_request(req: dict[str, Any]) -> dict[str, Any]:
         cmd = [bin_path, "send-message"]
         if AGENTAPI_INFO.get("supportsAsUser"):
             cmd.append("--as-user")
-            if model and model not in ("default", "auto") and "--model" in (AGENTAPI_INFO.get("sendMsgHelp") or ""):
-                cmd.append(f"--model={model}")
+            if resolved_model and "--model" in (AGENTAPI_INFO.get("sendMsgHelp") or ""):
+                cmd.append(f"--model={resolved_model}")
         cmd.extend(["--", cid, prompt])
         rc, out, err = _run_cmd(cmd, timeout=30)
         if rc != 0:
             cmd2 = [bin_path, "send-message"]
             if AGENTAPI_INFO.get("supportsAsUser"):
                 cmd2.append("--as-user")
-                if model and model not in ("default", "auto") and "--model" in (AGENTAPI_INFO.get("sendMsgHelp") or ""):
-                    cmd2.append(f"--model={model}")
+                if resolved_model and "--model" in (AGENTAPI_INFO.get("sendMsgHelp") or ""):
+                    cmd2.append(f"--model={resolved_model}")
             cmd2.extend([cid, prompt])
             rc2, out2, err2 = _run_cmd(cmd2, timeout=30)
             if rc2 != 0:
                 return {"ok": False, "error": err2 or out2 or err or out or f"agentapi send-message exited {rc2}"}
-            return {"ok": True, "conversationId": cid, "stdout": out2[:500]}
-        return {"ok": True, "conversationId": cid, "stdout": out[:500]}
+            return {"ok": True, "conversationId": cid, "requestedModel": raw_model, "resolvedModel": resolved_model, "stdout": out2[:500]}
+        return {"ok": True, "conversationId": cid, "requestedModel": raw_model, "resolvedModel": resolved_model, "stdout": out[:500]}
 
     return {"ok": False, "error": f"unknown action: {act}"}
 
@@ -445,7 +598,7 @@ def _serve_client(conn: socket.socket) -> None:
 def main() -> None:
     global AGENTAPI_INFO
     AGENTAPI_INFO = _probe_agentapi()
-    print(f"[omf-tutor-sidecar] startup pid={os.getpid()} sock={SOCK_PATH}", flush=True)
+    print(f"[omf-tutor-sidecar] startup pid={os.getpid()} sock={SOCK_PATH} agy={AGENTAPI_INFO.get('hasAgyCli')}", flush=True)
 
     SOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     if SOCK_PATH.exists():

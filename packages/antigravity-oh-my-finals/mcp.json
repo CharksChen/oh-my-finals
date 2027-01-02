@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "workbench": {
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "${PLUGIN_ROOT}/bin/oh-my-finals-mcp"
+      ],
+      "env": {
+        "OH_MY_FINALS_DATA_DIR": "${PLUGIN_DATA}"
+      }
+    }
+  }
+}

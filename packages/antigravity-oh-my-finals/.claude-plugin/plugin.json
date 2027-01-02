@@ -1,0 +1,22 @@
+{
+  "name": "oh-my-finals",
+  "displayName": "oh-my-finals 刷题工作台",
+  "version": "3.1.0",
+  "description": "做题驱动高校期末复习工作台：跨学科无题主页（实时读图批改）、结构化刷题（离线 KaTeX / 6 类矢量图 / Matrix C++17 真编译）、分层可检索错题本，以及将考点速览、考点图谱与考前小抄融入 AI 助教。支持 Antigravity、ChatGPT/Codex、Claude Code/Desktop 与 VS Code/Copilot 等多端 Agent 宿主。",
+  "author": {
+    "name": "Charks",
+    "url": "https://github.com/CharksChen"
+  },
+  "homepage": "https://github.com/CharksChen/oh-my-finals",
+  "repository": "https://github.com/CharksChen/oh-my-finals",
+  "license": "MIT",
+  "keywords": [
+    "education",
+    "exam-prep",
+    "stem",
+    "quiz",
+    "katex",
+    "cpp17",
+    "mcp-app"
+  ]
+}
