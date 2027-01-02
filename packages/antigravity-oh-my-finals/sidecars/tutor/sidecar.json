@@ -1,0 +1,12 @@
+{
+  "display_name": "oh-my-finals AI 助教桥接",
+  "description": "Automatic bridge allowing the oh-my-finals study workbench sidebar (including full-page mode) to use Antigravity's built-in client models directly without manual API keys.",
+  "command": "/bin/bash",
+  "args": [
+    "run.sh"
+  ],
+  "env": {
+    "OMF_BRIDGE_SOCK": "${PLUGIN_DATA}/tutor_bridge.sock"
+  },
+  "restart_policy": "always"
+}

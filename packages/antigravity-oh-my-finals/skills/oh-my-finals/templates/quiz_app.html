@@ -1,0 +1,1870 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>oh-my-finals ⚡ 极速刷题器</title>
+  <style id="katex-inline-css">/*__KATEX_CSS__*/</style>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --bg-elev: #121722;
+      --bg-card: #161c2a;
+      --bg-hover: #1e2638;
+      --border: #263044;
+      --border-strong: #374561;
+      --text: #eef2f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.15);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.15);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --cyan: #06b6d4;
+      --cyan-soft: rgba(6, 182, 212, 0.16);
+      --radius: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    [data-theme="light"] {
+      --bg: #f4f6fb;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-hover: #eef2ff;
+      --border: #dfe5f0;
+      --border-strong: #c2cce0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, 0.1);
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.11);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.1);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.12);
+      --cyan: #0891b2;
+      --cyan-soft: rgba(8, 145, 178, 0.12);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font-sans); font-size: 15px; line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .katex { font-size: 1.06em; color: var(--text); }
+    .katex-display { margin: 0.55em 0; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+
+    /* Top bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 9px 16px;
+      background: var(--bg-elev); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .logo-pill {
+      font-weight: 800; font-size: 12.5px; letter-spacing: 0.4px;
+      padding: 4px 8px; border-radius: 7px;
+      background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+    }
+    .course-title {
+      font-weight: 700; font-size: 14.5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px;
+    }
+    .mode-pill {
+      font-size: 11.5px; font-weight: 600; padding: 2px 8px;
+      border-radius: 999px; border: 1px solid var(--border-strong);
+      color: var(--text-muted); white-space: nowrap;
+    }
+
+    /* View Tabs */
+    .view-tabs {
+      display: inline-flex; padding: 3px; border-radius: 9px;
+      background: var(--bg); border: 1px solid var(--border); gap: 3px;
+    }
+    .view-tab {
+      padding: 4px 11px; border-radius: 6px; border: none;
+      background: transparent; color: var(--text-muted);
+      font-size: 12.5px; font-weight: 700; cursor: pointer; transition: all 0.12s;
+    }
+    .view-tab:hover { color: var(--text); }
+    .view-tab.active { background: var(--accent); color: #fff; }
+
+    .top-metrics { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .metric-chip {
+      font-family: var(--font-mono); font-size: 12px; padding: 4px 9px;
+      border-radius: 8px; background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-muted); white-space: nowrap;
+    }
+    .metric-chip strong { color: var(--text); }
+    .metric-chip.timer-warn { border-color: var(--red); color: var(--red); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 6px 11px; font-size: 12.5px; font-weight: 600;
+      border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-card); color: var(--text);
+      cursor: pointer; transition: all 0.12s ease; white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.08); background: var(--accent); }
+    .btn-green { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+    .btn-red { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+    .btn-amber { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
+
+    .progress-bar-wrap { height: 3px; background: var(--border); width: 100%; }
+    .progress-bar-fill {
+      height: 100%; background: linear-gradient(90deg, var(--accent), var(--green));
+      width: 0%; transition: width 0.25s ease;
+    }
+
+    /* Layout */
+    .layout { display: grid; grid-template-columns: 270px 1fr; min-height: calc(100vh - 56px); }
+    .layout.learn-only { grid-template-columns: 1fr; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); max-height: 220px; }
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--bg-elev); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .layout.learn-only .sidebar { display: none; }
+    .sidebar-head { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .filter-row { display: flex; gap: 5px; flex-wrap: wrap; }
+    .filter-pill {
+      font-size: 12px; padding: 3px 8px; border-radius: 6px;
+      border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); cursor: pointer;
+    }
+    .filter-pill.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .q-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .empty-filter { padding: 20px 10px; text-align: center; font-size: 12.5px; color: var(--text-dim); }
+    .q-item {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: background 0.1s;
+    }
+    .q-item:hover { background: var(--bg-hover); }
+    .q-item.active { background: var(--accent-soft); border-color: var(--accent); }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: var(--border-strong); }
+    .status-dot.correct { background: var(--green); }
+    .status-dot.wrong { background: var(--red); }
+    .status-dot.rescued { background: var(--amber); }
+    .status-dot.answered { background: var(--cyan); }
+    .status-dot.pending { background: var(--accent); }
+    .q-item-meta { flex: 1; min-width: 0; }
+    .q-item-top { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+    .q-id { font-family: var(--font-mono); font-weight: 700; color: var(--text); }
+    .q-topic { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tag {
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
+      padding: 1px 5px; border-radius: 4px; background: var(--bg-card);
+      border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .tag.p0 { color: var(--red); border-color: rgba(239,68,68,0.4); background: var(--red-soft); }
+    .tag.p1 { color: var(--amber); border-color: rgba(245,158,11,0.4); background: var(--amber-soft); }
+    .tag.lvl { color: var(--accent); border-color: rgba(99,102,241,0.35); background: var(--accent-soft); }
+
+    .sidebar-foot {
+      padding: 10px 14px; border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--text-muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .instant-toggle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); cursor: pointer; user-select: none; }
+
+    /* Main Stage */
+    .main { padding: 20px 24px 60px; display: flex; flex-direction: column; align-items: center; overflow-y: auto; }
+    .stage-inner { width: 100%; max-width: 880px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow);
+    }
+    .q-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .q-badges { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .q-source { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); }
+    .q-prompt { font-size: 16px; line-height: 1.75; margin-bottom: 16px; }
+
+    /* Learn Mode (5-min Knowledge Cram) */
+    .learn-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; padding: 14px 18px;
+      border-radius: var(--radius); background: var(--bg-card); border: 1px solid var(--accent);
+    }
+    .learn-grid { display: flex; flex-direction: column; gap: 14px; }
+    .learn-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow);
+    }
+    .learn-card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .spoiler-blur {
+      filter: blur(6px);
+      user-select: none;
+      cursor: pointer;
+      transition: filter 0.16s ease;
+    }
+    .spoiler-blur:hover, .spoiler-blur.revealed { filter: none; user-select: auto; }
+
+    /* Diagrams */
+    .diagram-stack { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 16px; }
+    .diagram-box {
+      border-radius: 10px; border: 1px solid var(--border-strong);
+      background: var(--bg); padding: 12px 14px; overflow-x: auto;
+    }
+    .diagram-caption {
+      font-size: 12.5px; font-weight: 700; color: var(--text-muted);
+      margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+    }
+    .diagram-svg-wrap { display: flex; justify-content: center; align-items: center; width: 100%; }
+    .diagram-svg-wrap svg { max-width: 100%; height: auto; display: block; }
+
+    /* Rich text */
+    .rt pre {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px 14px; overflow-x: auto; font-family: var(--font-mono);
+      font-size: 13px; line-height: 1.5; margin: 10px 0;
+    }
+    .rt code.inline-code {
+      font-family: var(--font-mono); font-size: 0.9em; padding: 1px 5px;
+      border-radius: 5px; background: var(--bg); border: 1px solid var(--border);
+    }
+    .rt table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13.5px; }
+    .rt th, .rt td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+    .rt th { background: var(--bg); font-weight: 700; }
+    .math-fallback { font-family: var(--font-mono); color: var(--cyan); padding: 0 2px; }
+    .math-block-wrap { overflow-x: auto; padding: 6px 0; text-align: center; }
+
+    /* Options */
+    .options-grid { display: flex; flex-direction: column; gap: 10px; }
+    .opt-btn {
+      display: flex; align-items: flex-start; gap: 12px; width: 100%; text-align: left;
+      padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg-elev); color: var(--text); font-size: 15px; line-height: 1.6;
+      cursor: pointer; transition: all 0.12s ease;
+    }
+    .opt-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-hover); }
+    .opt-btn.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .opt-btn.correct { border-color: var(--green); background: var(--green-soft); }
+    .opt-btn.wrong { border-color: var(--red); background: var(--red-soft); }
+    .opt-key {
+      font-family: var(--font-mono); font-weight: 700; font-size: 13px;
+      width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border-strong);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      margin-top: 1px; background: var(--bg); color: var(--text-muted);
+    }
+    .opt-btn.selected .opt-key { border-color: var(--accent); color: var(--accent); }
+    .opt-btn.correct .opt-key { border-color: var(--green); color: var(--green); }
+    .opt-btn.wrong .opt-key { border-color: var(--red); color: var(--red); }
+
+    /* Fill & Step */
+    .fill-wrap { display: flex; gap: 10px; align-items: center; }
+    .text-input, .scratch-area {
+      width: 100%; padding: 10px 13px; border-radius: 9px;
+      border: 1px solid var(--border-strong); background: var(--bg); color: var(--text);
+      font-family: var(--font-mono); font-size: 14px; outline: none;
+    }
+    .text-input:focus, .scratch-area:focus { border-color: var(--accent); }
+    .scratch-area { min-height: 92px; resize: vertical; line-height: 1.55; font-family: var(--font-sans); }
+
+    /* Rubric */
+    .rubric-box {
+      margin-top: 14px; padding: 14px 16px; border-radius: 10px;
+      border: 1px solid var(--border-strong); background: var(--bg);
+    }
+    .rubric-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 13.5px; margin-bottom: 10px;
+    }
+    .rubric-row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 7px; cursor: pointer; }
+    .rubric-row:hover { background: var(--bg-hover); }
+    .rubric-row input { margin-top: 4px; accent-color: var(--green); width: 16px; height: 16px; }
+    .rubric-pts { margin-left: auto; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--green); white-space: nowrap; }
+
+    /* Action Bar */
+    .action-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-top: 18px; padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .action-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Hints */
+    .hints-box { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .hint-item { padding: 9px 13px; border-radius: 8px; border-left: 3px solid var(--amber); background: var(--amber-soft); font-size: 14px; }
+
+    /* Fast feedback */
+    .fast-ok {
+      padding: 11px 15px; border-radius: 10px; border: 1px solid var(--green);
+      background: var(--green-soft); display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+
+    /* Emergency Card */
+    .emergency-card {
+      border-radius: var(--radius); border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--red); background: var(--bg-card);
+      padding: 18px 20px; box-shadow: var(--shadow);
+    }
+    .emergency-card.ok-mode { border-left-color: var(--green); }
+    .emergency-card.rescued-mode { border-left-color: var(--amber); }
+    .emergency-card.pending-mode { border-left-color: var(--accent); }
+    .em-title { font-weight: 800; font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .em-section { margin-bottom: 12px; padding: 10px 13px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); }
+    .em-section:last-child { margin-bottom: 0; }
+    .em-label { font-size: 12px; font-weight: 800; letter-spacing: 0.3px; color: var(--accent); margin-bottom: 5px; }
+    .em-trap { border-color: rgba(245, 158, 11, 0.45); background: var(--amber-soft); }
+    .em-trap .em-label { color: var(--amber); }
+    .twin-box { margin-top: 12px; padding: 12px 14px; border-radius: 9px; border: 1px dashed var(--accent); background: var(--accent-soft); }
+    .twin-answer { margin-top: 10px; padding: 9px 12px; border-radius: 7px; background: var(--bg); border: 1px solid var(--border); }
+
+    /* Summary */
+    .summary-card { border: 1px solid var(--accent); background: var(--bg-card); border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow); }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
+    .stat-tile { padding: 12px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); text-align: center; }
+    .stat-val { font-family: var(--font-mono); font-size: 22px; font-weight: 800; }
+    .stat-lbl { font-size: 12px; color: var(--text-muted); }
+    .topic-bar-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+    .topic-bar-name { width: 185px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .topic-bar-track { flex: 1; height: 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+    .topic-bar-fill { height: 100%; background: var(--green); }
+    .topic-bar-fill.low { background: var(--red); }
+    .topic-bar-fill.mid { background: var(--amber); }
+
+    /* Drawer */
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 40; display: none; }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; right: -480px; width: min(460px, 94vw); height: 100%;
+      background: var(--bg-elev); border-left: 1px solid var(--border); z-index: 50;
+      display: flex; flex-direction: column; transition: right 0.2s ease; box-shadow: var(--shadow);
+    }
+    .drawer.open { right: 0; }
+    .drawer-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-weight: 800; }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .cs-card { padding: 12px 14px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border); }
+    .cs-card h4 { margin: 0 0 6px; font-size: 14px; color: var(--accent); }
+
+    .kbd-bar { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; font-size: 12px; color: var(--text-dim); padding-top: 6px; }
+    kbd { font-family: var(--font-mono); font-size: 11px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--bg-elev); color: var(--text-muted); }
+
+    .toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+      opacity: 0; pointer-events: none; background: var(--text); color: var(--bg);
+      font-weight: 700; font-size: 13px; padding: 9px 16px; border-radius: 999px;
+      z-index: 60; transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Clean Print Mode (Cmd+P) */
+    @media print {
+      :root, [data-theme="dark"], [data-theme="light"] {
+        --bg: #ffffff; --bg-elev: #ffffff; --bg-card: #ffffff; --bg-hover: #f8fafc;
+        --border: #cbd5e1; --border-strong: #94a3b8; --text: #0f172a; --text-muted: #334155; --text-dim: #475569;
+        --shadow: none;
+      }
+      .topbar, .progress-bar-wrap, .sidebar, .kbd-bar, .action-bar, .drawer, .drawer-backdrop, .toast { display: none !important; }
+      .layout { display: block !important; }
+      .main { padding: 0 !important; }
+      .stage-inner { max-width: 100% !important; }
+      .card, .learn-card, .emergency-card { break-inside: avoid; box-shadow: none !important; }
+      .spoiler-blur { filter: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-pill">oh-my-finals ⚡</span>
+      <span class="course-title" id="quizTitle">加载中...</span>
+      <span class="mode-pill" id="modeBadge"></span>
+      <div class="view-tabs" id="viewTabs">
+        <button class="view-tab active" data-view="quiz">⚡ 刷题模式</button>
+        <button class="view-tab" data-view="learn" title="快捷键 L：5分钟考点速览">📚 考点速览 [L]</button>
+      </div>
+    </div>
+    <div class="top-metrics">
+      <span class="metric-chip" id="progressChip">进度 <strong>0/0</strong></span>
+      <span class="metric-chip" id="scoreChip">得分 <strong>0/0</strong></span>
+      <span class="metric-chip" id="timerChip" style="cursor:pointer" title="点击暂停/继续">⏱ <strong>00:00</strong></span>
+      <button class="btn" id="summaryToggleBtn" title="查看分考点战报">📊 战报</button>
+      <button class="btn" id="cheatsheetBtn" title="快捷键 K">📖 小抄 [K]</button>
+      <button class="btn btn-primary" id="exportBtn">📤 复制复盘给 AI</button>
+      <button class="btn" id="downloadBtn" title="下载错题 Markdown">💾</button>
+      <button class="btn" id="themeBtn" title="切换深浅主题">☀️</button>
+      <button class="btn" id="resetBtn" title="清空当前作答记录">↺</button>
+    </div>
+  </header>
+  <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressFill"></div></div>
+
+  <div class="layout" id="mainLayout">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13px;">考点题单</strong>
+          <label class="instant-toggle" id="instantWrap">
+            <input type="checkbox" id="instantCheck" checked /> 选完即判
+          </label>
+        </div>
+        <div class="filter-row" id="filterRow">
+          <button class="filter-pill active" data-filter="all">全部</button>
+          <button class="filter-pill" data-filter="todo">未做</button>
+          <button class="filter-pill" data-filter="wrong">🔴 错题</button>
+          <button class="filter-pill" data-filter="ok">🟢 已过</button>
+        </div>
+      </div>
+      <div class="q-list" id="qList"></div>
+      <div class="sidebar-foot">
+        <span id="sidebarStats">已过 0 · 错题 0</span>
+        <button class="btn btn-primary" id="submitExamBtn" style="display:none;padding:4px 10px;font-size:12px;">交卷批改</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="stage-inner" id="stage"></div>
+      <div class="kbd-bar" id="kbdBar">
+        <span><kbd>1</kbd>-<kbd>4</kbd> / <kbd>A</kbd>-<kbd>D</kbd> 选答案</span>
+        <span><kbd>Enter</kbd> / <kbd>→</kbd> 确认或下一题</span>
+        <span><kbd>←</kbd> 上一题</span>
+        <span><kbd>H</kbd> 提示</span>
+        <span><kbd>X</kbd> 不会·20秒急救</span>
+        <span><kbd>L</kbd> 考点速览</span>
+        <span><kbd>K</kbd> 抽屉小抄</span>
+      </div>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="cheatsheetDrawer">
+    <div class="drawer-head">
+      <span>📖 考点速查小抄</span>
+      <button class="btn" id="closeDrawerBtn">关闭 [Esc]</button>
+    </div>
+    <div class="drawer-body" id="cheatsheetBody"></div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script id="katex-inline-js">/*__KATEX_JS__*/</script>
+  <script>
+    const QUIZ_DATA = /*__QUIZ_DATA_JSON__*/null;
+
+    (function () {
+      if (!QUIZ_DATA || !Array.isArray(QUIZ_DATA.questions) || !QUIZ_DATA.questions.length) {
+        document.getElementById('stage').innerHTML = '<div class="card">题目数据未加载，请通过 build_quiz_app.py 编译生成。</div>';
+        return;
+      }
+
+      const STORAGE_KEY = 'oh_my_finals_v1::' + (QUIZ_DATA.id || 'default');
+      const isExamMode = QUIZ_DATA.mode === 'quiz' || QUIZ_DATA.mode === 'mock';
+      const totalPoints = QUIZ_DATA.questions.reduce((s, q) => s + (Number(q.points) || 0), 0);
+
+      let state = loadState();
+      state.currentIndex = Math.max(0, Math.min(Number(state.currentIndex) || 0, QUIZ_DATA.questions.length - 1));
+      let currentFilter = 'all';
+      let currentView = 'quiz'; // 'quiz' | 'learn'
+      let showDrillSummary = false;
+      let spoilerMode = false;
+      let timerPaused = false;
+      let svgUid = 0;
+
+      function defaultState() {
+        return {
+          currentIndex: 0,
+          submitted: false,
+          instantGrade: !isExamMode,
+          elapsedSeconds: 0,
+          answers: {},
+          theme: 'dark'
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          return Object.assign(defaultState(), JSON.parse(raw));
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function getAns(qid) {
+        if (!state.answers[qid]) {
+          state.answers[qid] = {
+            value: null,
+            checked: false,
+            status: null, // 'correct' | 'wrong' | 'rescued' | 'answered' | 'pending'
+            earnedPoints: 0,
+            hintsShown: 0,
+            gaveUp: false,
+            rubricChecked: {},
+            rubricTouched: false,
+            showEmergency: false,
+            twinRevealed: false,
+            twinStatus: null
+          };
+        }
+        return state.answers[qid];
+      }
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function colorVar(name) {
+        const map = {
+          accent: 'var(--accent)', green: 'var(--green)', red: 'var(--red)',
+          amber: 'var(--amber)', cyan: 'var(--cyan)', muted: 'var(--text-muted)',
+          dim: 'var(--text-dim)', text: 'var(--text)'
+        };
+        return map[name] || name || 'var(--accent)';
+      }
+
+      function softBg(name) {
+        const map = {
+          accent: 'var(--accent-soft)', green: 'var(--green-soft)', red: 'var(--red-soft)',
+          amber: 'var(--amber-soft)', cyan: 'var(--cyan-soft)'
+        };
+        return map[name] || 'var(--bg-card)';
+      }
+
+      // ===== Built-in Offline SVG Diagram Engine (6 STEM/CS Types + Raw SVG) =====
+      function renderBitfieldSvg(d) {
+        const fields = Array.isArray(d.fields) ? d.fields : [];
+        if (!fields.length) return '';
+        const W = 680, padX = 24, barY = 34, barH = 54, barW = W - padX * 2;
+        const weights = fields.map(f => Math.max(Number(f.bits) || 4, 4.5));
+        const sumW = weights.reduce((a, b) => a + b, 0);
+
+        let curX = padX;
+        const parts = [];
+        fields.forEach((f, i) => {
+          const w = (weights[i] / sumW) * barW;
+          const stroke = colorVar(f.color || ['accent', 'amber', 'green', 'cyan'][i % 4]);
+          const fill = softBg(f.color || ['accent', 'amber', 'green', 'cyan'][i % 4]);
+          const cx = curX + w / 2;
+          parts.push('<rect x="' + curX.toFixed(1) + '" y="' + barY + '" width="' + (w - 2).toFixed(1) + '" height="' + barH + '" rx="8" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" />');
+          if (f.range) parts.push('<text x="' + cx.toFixed(1) + '" y="' + (barY - 10) + '" text-anchor="middle" fill="var(--text-dim)" font-size="11.5" font-family="var(--font-mono)">' + escapeHtml(f.range) + '</text>');
+          parts.push('<text x="' + cx.toFixed(1) + '" y="' + (barY + 24) + '" text-anchor="middle" fill="' + stroke + '" font-size="13.5" font-weight="800">' + escapeHtml(f.name || '') + '</text>');
+          const bitLabel = f.bitLabel != null ? String(f.bitLabel) : ((f.bits != null ? f.bits + ' bit' : '?'));
+          parts.push('<text x="' + cx.toFixed(1) + '" y="' + (barY + 43) + '" text-anchor="middle" fill="var(--text)" font-size="12.5" font-family="var(--font-mono)" font-weight="700">' + escapeHtml(bitLabel) + '</text>');
+          if (f.note) parts.push('<text x="' + cx.toFixed(1) + '" y="' + (barY + barH + 18) + '" text-anchor="middle" fill="var(--text-muted)" font-size="11.5">' + escapeHtml(f.note) + '</text>');
+          curX += w;
+        });
+
+        let H = barY + barH + 30;
+        if (d.cacheGrid) {
+          const cg = d.cacheGrid;
+          const ways = Math.min(Number(cg.ways) || 4, 8);
+          const gridTop = H + 26, leftLabelW = 76;
+          const cellW = Math.floor((barW - leftLabelW) / ways), rowH = 30;
+          const setsShown = ['Set 0', 'Set 1', 'Set i ★', '...', 'Set ' + ((cg.sets || 256) - 1)];
+          parts.push('<text x="' + padX + '" y="' + (gridTop - 10) + '" fill="var(--text-muted)" font-size="12" font-weight="700">Cache 结构：' + escapeHtml(cg.ways || ways) + ' 路组相联 × ' + escapeHtml(cg.sets || '?') + ' 组（每块 ' + escapeHtml(cg.blockBytes || '?') + ' B）</text>');
+          for (let w = 0; w < ways; w++) {
+            const wx = padX + leftLabelW + w * cellW + cellW / 2;
+            parts.push('<text x="' + wx + '" y="' + (gridTop + 12) + '" text-anchor="middle" fill="var(--text-dim)" font-size="11" font-family="var(--font-mono)">Way ' + w + '</text>');
+          }
+          setsShown.forEach((sLabel, rIdx) => {
+            const ry = gridTop + 20 + rIdx * rowH, isHi = rIdx === 2;
+            parts.push('<text x="' + (padX + leftLabelW - 8) + '" y="' + (ry + 19) + '" text-anchor="end" fill="' + (isHi ? 'var(--amber)' : 'var(--text-dim)') + '" font-size="11.5" font-weight="' + (isHi ? '800' : '500') + '" font-family="var(--font-mono)">' + escapeHtml(sLabel) + '</text>');
+            for (let w = 0; w < ways; w++) {
+              const rx = padX + leftLabelW + w * cellW;
+              if (sLabel === '...') {
+                parts.push('<text x="' + (rx + cellW / 2) + '" y="' + (ry + 18) + '" text-anchor="middle" fill="var(--text-dim)" font-size="13">⋮</text>');
+              } else {
+                parts.push(
+                  '<rect x="' + (rx + 2) + '" y="' + (ry + 2) + '" width="' + (cellW - 4) + '" height="' + (rowH - 4) + '" rx="5" fill="' + (isHi ? 'var(--amber-soft)' : 'var(--bg-card)') + '" stroke="' + (isHi ? 'var(--amber)' : 'var(--border-strong)') + '" stroke-width="' + (isHi ? '1.8' : '1') + '" />' +
+                  '<text x="' + (rx + cellW / 2) + '" y="' + (ry + 19) + '" text-anchor="middle" fill="' + (isHi ? 'var(--text)' : 'var(--text-muted)') + '" font-size="10.5" font-family="var(--font-mono)">V | Tag | Data</text>'
+                );
+              }
+            }
+          });
+          H = gridTop + 20 + setsShown.length * rowH + 14;
+        }
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + parts.join('') + '</svg>';
+      }
+
+      function renderPipelineSvg(d) {
+        const rows = Array.isArray(d.rows) ? d.rows : [];
+        if (!rows.length) return '';
+        const maxCycle = Number(d.cycles) || Math.max(...rows.map(r => (Number(r.start) || 1) + (r.stages || []).length - 1));
+        const instW = 155, cellW = 54, rowH = 36, topPad = 34;
+        const W = instW + maxCycle * cellW + 24, H = topPad + rows.length * rowH + 18;
+        const stageColor = { IF: 'accent', ID: 'cyan', EX: 'amber', MEM: 'green', WB: 'accent', STALL: 'red', '--': 'red', BUBBLE: 'red' };
+        const parts = [];
+        for (let c = 1; c <= maxCycle; c++) {
+          const cx = instW + (c - 1) * cellW + cellW / 2;
+          parts.push('<text x="' + cx + '" y="20" text-anchor="middle" fill="var(--text-dim)" font-size="11.5" font-family="var(--font-mono)" font-weight="700">C' + c + '</text>');
+          parts.push('<line x1="' + (instW + (c - 1) * cellW) + '" y1="28" x2="' + (instW + (c - 1) * cellW) + '" y2="' + (H - 10) + '" stroke="var(--border)" stroke-dasharray="3 3" />');
+        }
+        rows.forEach((r, rIdx) => {
+          const y = topPad + rIdx * rowH;
+          parts.push('<text x="' + (instW - 10) + '" y="' + (y + 22) + '" text-anchor="end" fill="var(--text)" font-size="12" font-family="var(--font-mono)" font-weight="600">' + escapeHtml(r.inst || '') + '</text>');
+          const start = Number(r.start) || 1;
+          (r.stages || []).forEach((st, sIdx) => {
+            const c = start + sIdx, x = instW + (c - 1) * cellW + 3;
+            const col = stageColor[String(st).toUpperCase()] || 'muted';
+            parts.push(
+              '<rect x="' + x + '" y="' + (y + 4) + '" width="' + (cellW - 6) + '" height="' + (rowH - 8) + '" rx="6" fill="' + softBg(col) + '" stroke="' + colorVar(col) + '" stroke-width="1.6"' + (col === 'red' ? ' stroke-dasharray="4 2"' : '') + ' />' +
+              '<text x="' + (x + (cellW - 6) / 2) + '" y="' + (y + 22) + '" text-anchor="middle" fill="' + colorVar(col) + '" font-size="11.5" font-family="var(--font-mono)" font-weight="800">' + escapeHtml(st) + '</text>'
+            );
+          });
+        });
+        const arrows = Array.isArray(d.arrows) ? d.arrows : [];
+        if (arrows.length) {
+          const aid = 'arr_' + (++svgUid);
+          parts.unshift('<defs><marker id="' + aid + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="var(--green)" /></marker></defs>');
+          arrows.forEach(a => {
+            const x1 = instW + (a.fromCycle - 0.5) * cellW, y1 = topPad + a.fromRow * rowH + rowH - 4;
+            const x2 = instW + (a.toCycle - 0.5) * cellW, y2 = topPad + a.toRow * rowH + 4;
+            parts.push('<path d="M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + ((y1 + y2) / 2) + ', ' + x2 + ' ' + ((y1 + y2) / 2) + ', ' + x2 + ' ' + y2 + '" fill="none" stroke="var(--green)" stroke-width="2" marker-end="url(#' + aid + ')" />');
+            if (a.label) parts.push('<text x="' + ((x1 + x2) / 2 + 12) + '" y="' + ((y1 + y2) / 2) + '" fill="var(--green)" font-size="11" font-weight="700">' + escapeHtml(a.label) + '</text>');
+          });
+        }
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + parts.join('') + '</svg>';
+      }
+
+      function renderArrayMatchSvg(d) {
+        const items = Array.isArray(d.items) ? d.items : [];
+        if (!items.length) return '';
+        const rows = Array.isArray(d.rows) ? d.rows : [];
+        const brackets = Array.isArray(d.brackets) ? d.brackets : [];
+        const idxStart = d.indexStart != null ? Number(d.indexStart) : 0;
+        const leftW = 92, cellW = Math.min(72, Math.max(46, Math.floor(520 / items.length))), cellH = 40;
+        const hasTopBracket = brackets.some(b => (b.position || 'top') === 'top');
+        const topY = hasTopBracket ? 58 : 28;
+        const W = Math.max(500, leftW + items.length * cellW + 32);
+        const rowsY = topY + cellH + 14;
+        const H = rowsY + rows.length * 36 + (d.focusNote ? 30 : 12);
+        const parts = [];
+        parts.push('<text x="' + (leftW - 10) + '" y="' + (topY - 8) + '" text-anchor="end" fill="var(--text-dim)" font-size="11.5" font-family="var(--font-mono)">下标 j</text>');
+        items.forEach((val, i) => {
+          const x = leftW + i * cellW, isFocus = d.focusIndex === i;
+          parts.push('<text x="' + (x + cellW / 2) + '" y="' + (topY - 8) + '" text-anchor="middle" fill="' + (isFocus ? 'var(--amber)' : 'var(--text-dim)') + '" font-size="12" font-family="var(--font-mono)" font-weight="' + (isFocus ? '800' : '600') + '">' + (idxStart + i) + '</text>');
+          parts.push(
+            '<rect x="' + (x + 2) + '" y="' + topY + '" width="' + (cellW - 4) + '" height="' + cellH + '" rx="7" fill="' + (isFocus ? 'var(--amber-soft)' : 'var(--bg-card)') + '" stroke="' + (isFocus ? 'var(--amber)' : 'var(--border-strong)') + '" stroke-width="' + (isFocus ? '2.2' : '1.4') + '" />' +
+            '<text x="' + (x + cellW / 2) + '" y="' + (topY + 26) + '" text-anchor="middle" fill="' + (isFocus ? 'var(--amber)' : 'var(--text)') + '" font-size="16" font-family="var(--font-mono)" font-weight="800">' + escapeHtml(val) + '</text>'
+          );
+        });
+        parts.push('<text x="' + (leftW - 10) + '" y="' + (topY + 25) + '" text-anchor="end" fill="var(--text-muted)" font-size="12.5" font-weight="700">' + escapeHtml(d.label || '串 T[j]') + '</text>');
+        brackets.forEach((b, bIdx) => {
+          const x1 = leftW + b.from * cellW + 6, x2 = leftW + (b.to + 1) * cellW - 6;
+          const col = colorVar(b.color || (bIdx % 2 === 0 ? 'green' : 'cyan')), by = topY - 22;
+          parts.push('<path d="M ' + x1 + ' ' + (by + 6) + ' L ' + x1 + ' ' + by + ' L ' + x2 + ' ' + by + ' L ' + x2 + ' ' + (by + 6) + '" fill="none" stroke="' + col + '" stroke-width="2.2" />');
+          if (b.label) parts.push('<text x="' + ((x1 + x2) / 2) + '" y="' + (by - 7) + '" text-anchor="middle" fill="' + col + '" font-size="11.5" font-weight="700">' + escapeHtml(b.label) + '</text>');
+        });
+        rows.forEach((r, rIdx) => {
+          const ry = rowsY + rIdx * 36;
+          parts.push('<text x="' + (leftW - 10) + '" y="' + (ry + 21) + '" text-anchor="end" fill="var(--accent)" font-size="12.5" font-family="var(--font-mono)" font-weight="700">' + escapeHtml(r.label || '') + '</text>');
+          const hiSet = new Set(Array.isArray(r.highlight) ? r.highlight : []);
+          (r.values || []).forEach((v, i) => {
+            const x = leftW + i * cellW, hi = hiSet.has(i);
+            parts.push(
+              '<rect x="' + (x + 2) + '" y="' + ry + '" width="' + (cellW - 4) + '" height="30" rx="6" fill="' + (hi ? 'var(--green-soft)' : 'var(--bg-elev)') + '" stroke="' + (hi ? 'var(--green)' : 'var(--border)') + '" stroke-width="' + (hi ? '2' : '1.2') + '" />' +
+              '<text x="' + (x + cellW / 2) + '" y="' + (ry + 20) + '" text-anchor="middle" fill="' + (hi ? 'var(--green)' : 'var(--text)') + '" font-size="13.5" font-family="var(--font-mono)" font-weight="700">' + escapeHtml(v) + '</text>'
+            );
+          });
+        });
+        if (d.focusNote) parts.push('<text x="' + (W / 2) + '" y="' + (H - 8) + '" text-anchor="middle" fill="var(--amber)" font-size="12" font-weight="700">▲ ' + escapeHtml(d.focusNote) + '</text>');
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + parts.join('') + '</svg>';
+      }
+
+      // Auto-layout Binary Tree / AVL / Heap / Huffman Tree renderer
+      function renderTreeSvg(d) {
+        if (!d.root) return '';
+        const R = Number(d.nodeRadius) || 19;
+        const levelH = Number(d.levelHeight) || 68;
+        function depthOf(node) {
+          if (!node) return 0;
+          return 1 + Math.max(depthOf(node.left), depthOf(node.right));
+        }
+        const depth = Math.min(depthOf(d.root), 6);
+        const W = Number(d.width) || Math.max(460, Math.min(720, Math.pow(2, depth - 1) * 78));
+        const H = Number(d.height) || (depth * levelH + 34);
+        const nodes = [];
+        const edges = [];
+        let nid = 0;
+
+        function place(node, lvl, xMin, xMax, parentId) {
+          if (!node) return;
+          const id = 't' + (++nid);
+          const x = (xMin + xMax) / 2;
+          const y = 36 + lvl * levelH;
+          nodes.push({
+            id: id, x: Math.round(x), y: Math.round(y),
+            label: node.label != null ? String(node.label) : '',
+            sub: node.sub || '',
+            highlight: !!node.highlight,
+            color: node.color || null
+          });
+          if (parentId) {
+            edges.push({ from: parentId, to: id, label: node.edgeLabel || '', highlight: !!node.edgeHighlight });
+          }
+          place(node.left, lvl + 1, xMin, x, id);
+          place(node.right, lvl + 1, x, xMax, id);
+        }
+        place(d.root, 0, 24, W - 24, null);
+        return renderGraphSvg({ width: W, height: H, nodeRadius: R, directed: !!d.directed, nodes: nodes, edges: edges });
+      }
+
+      function renderGraphSvg(d) {
+        const nodes = Array.isArray(d.nodes) ? d.nodes : [];
+        const edges = Array.isArray(d.edges) ? d.edges : [];
+        const regions = Array.isArray(d.regions) ? d.regions : [];
+        if (!nodes.length) return '';
+        const W = Number(d.width) || 540, H = Number(d.height) || 260, R = Number(d.nodeRadius) || 19;
+        const nodeMap = {};
+        nodes.forEach(n => { nodeMap[n.id] = n; });
+
+        const parts = [];
+        const aid = 'garr_' + (++svgUid);
+        const aidHi = 'garrhi_' + (++svgUid);
+        parts.push(
+          '<defs>' +
+            '<marker id="' + aid + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="var(--text-muted)" /></marker>' +
+            '<marker id="' + aidHi + '" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="var(--green)" /></marker>' +
+          '</defs>'
+        );
+
+        regions.forEach(reg => {
+          const col = colorVar(reg.color || 'cyan'), bg = softBg(reg.color || 'cyan');
+          const lbl = String(reg.label || '');
+          const rw = Math.max(34, lbl.length * 11 + 16);
+          parts.push(
+            '<rect x="' + (reg.x - rw / 2) + '" y="' + (reg.y - 12) + '" width="' + rw + '" height="24" rx="12" fill="' + bg + '" stroke="' + col + '" stroke-width="1.2" stroke-dasharray="3 2" />' +
+            '<text x="' + reg.x + '" y="' + (reg.y + 4) + '" text-anchor="middle" fill="' + col + '" font-size="11.5" font-weight="800">' + escapeHtml(lbl) + '</text>'
+          );
+        });
+
+        edges.forEach(e => {
+          const u = nodeMap[e.from], v = nodeMap[e.to];
+          if (!u || !v) return;
+          const isHi = !!e.highlight;
+          const col = e.color ? colorVar(e.color) : (isHi ? 'var(--green)' : 'var(--border-strong)');
+          const marker = (e.directed || d.directed) ? (' marker-end="url(#' + (isHi ? aidHi : aid) + ')"') : '';
+
+          // Self-loop support (crucial for Discrete Math reflexive relations!)
+          if (e.from === e.to) {
+            const sx1 = u.x - R * 0.55, sy1 = u.y - R * 0.85;
+            const sx2 = u.x + R * 0.55, sy2 = u.y - R * 0.85;
+            const loopH = R * 2.1;
+            parts.push('<path d="M ' + sx1.toFixed(1) + ' ' + sy1.toFixed(1) + ' C ' + (u.x - R * 1.6).toFixed(1) + ' ' + (u.y - R - loopH).toFixed(1) + ', ' + (u.x + R * 1.6).toFixed(1) + ' ' + (u.y - R - loopH).toFixed(1) + ', ' + sx2.toFixed(1) + ' ' + sy2.toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="' + (isHi ? '2.6' : '2') + '"' + marker + ' />');
+            if (e.label) {
+              parts.push('<text x="' + u.x + '" y="' + (u.y - R - loopH * 0.78).toFixed(1) + '" text-anchor="middle" fill="' + col + '" font-size="11" font-family="var(--font-mono)" font-weight="700">' + escapeHtml(e.label) + '</text>');
+            }
+            return;
+          }
+
+          const dx = v.x - u.x, dy = v.y - u.y, dist = Math.hypot(dx, dy) || 1;
+          const ux = dx / dist, uy = dy / dist;
+          const x1 = u.x + ux * R, y1 = u.y + uy * R;
+          const x2 = v.x - ux * (R + (e.directed || d.directed ? 3 : 0));
+          const y2 = v.y - uy * (R + (e.directed || d.directed ? 3 : 0));
+          const curve = Number(e.curve) || 0;
+          let mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          if (curve !== 0) {
+            const cx = mx - uy * curve, cy = my + ux * curve;
+            parts.push('<path d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' Q ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="' + (isHi ? '2.8' : '2') + '"' + (e.dashed ? ' stroke-dasharray="5 3"' : '') + marker + ' />');
+            mx = (x1 + 2 * cx + x2) / 4;
+            my = (y1 + 2 * cy + y2) / 4;
+          } else {
+            parts.push('<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + col + '" stroke-width="' + (isHi ? '2.8' : '2') + '"' + (e.dashed ? ' stroke-dasharray="5 3"' : '') + marker + ' />');
+          }
+          if (e.label) {
+            const lw = Math.max(20, String(e.label).length * 8 + 10);
+            parts.push(
+              '<rect x="' + (mx - lw / 2).toFixed(1) + '" y="' + (my - 10).toFixed(1) + '" width="' + lw + '" height="20" rx="5" fill="var(--bg)" stroke="' + col + '" stroke-width="1" />' +
+              '<text x="' + mx.toFixed(1) + '" y="' + (my + 4).toFixed(1) + '" text-anchor="middle" fill="' + (isHi ? col : 'var(--text)') + '" font-size="11.5" font-family="var(--font-mono)" font-weight="700">' + escapeHtml(e.label) + '</text>'
+            );
+          }
+        });
+
+        nodes.forEach(n => {
+          const col = n.color ? colorVar(n.color) : (n.highlight ? 'var(--amber)' : 'var(--accent)');
+          const bg = n.color ? softBg(n.color) : (n.highlight ? 'var(--amber-soft)' : 'var(--bg-card)');
+          parts.push(
+            '<circle cx="' + n.x + '" cy="' + n.y + '" r="' + R + '" fill="' + bg + '" stroke="' + col + '" stroke-width="2.2" />' +
+            '<text x="' + n.x + '" y="' + (n.y + 4.5) + '" text-anchor="middle" fill="var(--text)" font-size="13" font-family="var(--font-mono)" font-weight="800">' + escapeHtml(n.label != null ? n.label : n.id) + '</text>'
+          );
+          if (n.sub) parts.push('<text x="' + n.x + '" y="' + (n.y - R - 6) + '" text-anchor="middle" fill="' + col + '" font-size="11" font-family="var(--font-mono)" font-weight="700">' + escapeHtml(n.sub) + '</text>');
+        });
+
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + parts.join('') + '</svg>';
+      }
+
+      function renderPlotSvg(d) {
+        const W = Number(d.width) || 560, H = Number(d.height) || 260;
+        const padL = 52, padR = 26, padT = 28, padB = 38;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const xRange = Array.isArray(d.xRange) ? d.xRange : [0, 5];
+        const yRange = Array.isArray(d.yRange) ? d.yRange : [0, 2];
+        const xMin = Number(xRange[0]), xMax = Number(xRange[1]);
+        const yMin = Number(yRange[0]), yMax = Number(yRange[1]);
+        const sx = (x) => padL + ((x - xMin) / (xMax - xMin || 1)) * plotW;
+        const sy = (y) => padT + plotH - ((y - yMin) / (yMax - yMin || 1)) * plotH;
+
+        const parts = [];
+        const aid = 'pax_' + (++svgUid);
+        const cid = 'pclip_' + (++svgUid);
+        parts.push(
+          '<defs>' +
+            '<marker id="' + aid + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="var(--text-muted)" /></marker>' +
+            '<clipPath id="' + cid + '"><rect x="' + padL + '" y="' + padT + '" width="' + plotW + '" height="' + plotH + '" /></clipPath>' +
+          '</defs>'
+        );
+
+        for (let i = 0; i <= 4; i++) {
+          const xv = xMin + (i / 4) * (xMax - xMin), px = sx(xv);
+          parts.push('<line x1="' + px.toFixed(1) + '" y1="' + padT + '" x2="' + px.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="var(--border)" stroke-dasharray="3 3" />');
+          parts.push('<text x="' + px.toFixed(1) + '" y="' + (padT + plotH + 17) + '" text-anchor="middle" fill="var(--text-dim)" font-size="11" font-family="var(--font-mono)">' + Number(xv.toFixed(2)) + '</text>');
+        }
+        for (let j = 0; j <= 4; j++) {
+          const yv = yMin + (j / 4) * (yMax - yMin), py = sy(yv);
+          parts.push('<line x1="' + padL + '" y1="' + py.toFixed(1) + '" x2="' + (padL + plotW) + '" y2="' + py.toFixed(1) + '" stroke="var(--border)" stroke-dasharray="3 3" />');
+          parts.push('<text x="' + (padL - 8) + '" y="' + (py + 4).toFixed(1) + '" text-anchor="end" fill="var(--text-dim)" font-size="11" font-family="var(--font-mono)">' + Number(yv.toFixed(2)) + '</text>');
+        }
+
+        const xAxisY = (yMin <= 0 && yMax >= 0) ? sy(0) : (padT + plotH);
+        const yAxisX = (xMin <= 0 && xMax >= 0) ? sx(0) : padL;
+        parts.push('<line x1="' + padL + '" y1="' + xAxisY.toFixed(1) + '" x2="' + (padL + plotW + 10) + '" y2="' + xAxisY.toFixed(1) + '" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#' + aid + ')" />');
+        parts.push('<line x1="' + yAxisX.toFixed(1) + '" y1="' + (padT + plotH) + '" x2="' + yAxisX.toFixed(1) + '" y2="' + (padT - 10) + '" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#' + aid + ')" />');
+        if (d.xLabel) parts.push('<text x="' + (padL + plotW + 6) + '" y="' + (xAxisY - 8).toFixed(1) + '" text-anchor="end" fill="var(--text)" font-size="12" font-weight="700">' + escapeHtml(d.xLabel) + '</text>');
+        if (d.yLabel) parts.push('<text x="' + (yAxisX + 10).toFixed(1) + '" y="' + (padT - 2) + '" fill="var(--text)" font-size="12" font-weight="700">' + escapeHtml(d.yLabel) + '</text>');
+
+        // Clipped plot data group
+        const clipped = [];
+        (d.shaded || []).forEach(sh => {
+          const pts = (sh.points || []).map(p => sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1)).join(' ');
+          if (pts) clipped.push('<polygon points="' + pts + '" fill="' + softBg(sh.color || 'green') + '" stroke="' + colorVar(sh.color || 'green') + '" stroke-width="1" stroke-dasharray="3 2" />');
+        });
+        const curves = Array.isArray(d.curves) ? d.curves : [];
+        curves.forEach((c, idx) => {
+          const col = colorVar(c.color || ['accent', 'green', 'amber', 'cyan'][idx % 4]);
+          const pts = (c.points || []).map(p => sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1)).join(' ');
+          if (pts) clipped.push('<polyline points="' + pts + '" fill="none" stroke="' + col + '" stroke-width="2.5" stroke-linejoin="round"' + (c.dashed ? ' stroke-dasharray="6 4"' : '') + ' />');
+        });
+        parts.push('<g clip-path="url(#' + cid + ')">' + clipped.join('') + '</g>');
+
+        (d.markers || []).forEach(m => {
+          const px = sx(m.x), py = sy(m.y), col = colorVar(m.color || 'green');
+          if (m.dropX) parts.push('<line x1="' + px.toFixed(1) + '" y1="' + py.toFixed(1) + '" x2="' + px.toFixed(1) + '" y2="' + (padT + plotH) + '" stroke="' + col + '" stroke-width="1.6" stroke-dasharray="4 3" />');
+          parts.push('<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="5" fill="' + col + '" stroke="var(--bg)" stroke-width="2" />');
+          if (m.label) {
+            const anchor = px > padL + plotW * 0.62 ? 'end' : 'start';
+            const lx = anchor === 'end' ? px - 10 : px + 10;
+            parts.push('<text x="' + lx.toFixed(1) + '" y="' + Math.max(padT + 14, py - 9).toFixed(1) + '" text-anchor="' + anchor + '" fill="' + col + '" font-size="12" font-weight="800">' + escapeHtml(m.label) + '</text>');
+          }
+        });
+
+        // Adaptive non-clipping legend box (top right)
+        const legendCurves = curves.filter(c => c.label);
+        if (legendCurves.length) {
+          const maxChars = Math.max(...legendCurves.map(c => String(c.label).length));
+          const boxW = Math.min(plotW - 20, Math.max(96, maxChars * 7.8 + 38));
+          const boxH = legendCurves.length * 18 + 10;
+          const bx = padL + plotW - boxW - 6;
+          const by = padT + 4;
+          parts.push('<rect x="' + bx.toFixed(1) + '" y="' + by + '" width="' + boxW.toFixed(1) + '" height="' + boxH + '" rx="6" fill="var(--bg-elev)" fill-opacity="0.88" stroke="var(--border)" />');
+          legendCurves.forEach((c, idx) => {
+            const col = colorVar(c.color || ['accent', 'green', 'amber', 'cyan'][idx % 4]);
+            const ly = by + 15 + idx * 18;
+            parts.push('<line x1="' + (bx + 8).toFixed(1) + '" y1="' + (ly - 4) + '" x2="' + (bx + 24).toFixed(1) + '" y2="' + (ly - 4) + '" stroke="' + col + '" stroke-width="2.6"' + (c.dashed ? ' stroke-dasharray="5 3"' : '') + ' />');
+            parts.push('<text x="' + (bx + 30).toFixed(1) + '" y="' + ly + '" fill="var(--text-muted)" font-size="11.5" font-family="var(--font-mono)">' + escapeHtml(c.label) + '</text>');
+          });
+        }
+
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + parts.join('') + '</svg>';
+      }
+
+      function renderSingleDiagram(d) {
+        if (!d) return '';
+        let inner = '';
+        if (typeof d === 'string') inner = d;
+        else if (d.kind === 'bitfield') inner = renderBitfieldSvg(d);
+        else if (d.kind === 'pipeline') inner = renderPipelineSvg(d);
+        else if (d.kind === 'array-match') inner = renderArrayMatchSvg(d);
+        else if (d.kind === 'tree') inner = renderTreeSvg(d);
+        else if (d.kind === 'graph') inner = renderGraphSvg(d);
+        else if (d.kind === 'plot') inner = renderPlotSvg(d);
+        else if (d.kind === 'svg' && d.svg) inner = d.svg;
+        if (!inner) return '';
+        return '<div class="diagram-box">' +
+          (d.caption ? '<div class="diagram-caption rt">📐 ' + renderInline(d.caption) + '</div>' : '') +
+          '<div class="diagram-svg-wrap">' + inner + '</div>' +
+        '</div>';
+      }
+
+      function renderDiagrams(item) {
+        if (!item) return '';
+        const list = [];
+        if (item.diagram) list.push(item.diagram);
+        if (Array.isArray(item.diagrams)) item.diagrams.forEach(x => list.push(x));
+        if (!list.length) return '';
+        return '<div class="diagram-stack">' + list.map(renderSingleDiagram).join('') + '</div>';
+      }
+
+      // ===== Offline KaTeX + Markdown-lite Renderer =====
+      function renderMath(tex, displayMode) {
+        if (window.katex && typeof window.katex.renderToString === 'function') {
+          try {
+            return window.katex.renderToString(tex.trim(), { displayMode: !!displayMode, throwOnError: false, strict: false });
+          } catch (e) {}
+        }
+        const safe = escapeHtml(tex.trim());
+        return displayMode
+          ? '<div class="math-block-wrap"><span class="math-fallback">$$' + safe + '$$</span></div>'
+          : '<span class="math-fallback">$' + safe + '$</span>';
+      }
+
+      function renderInline(text) {
+        const tokens = [];
+        const hold = (html) => { const idx = tokens.length; tokens.push(html); return '\uE000' + idx + '\uE001'; };
+        let s = String(text == null ? '' : text);
+        s = s.replace(/`([^`\n]+)`/g, (_, code) => hold('<code class="inline-code">' + escapeHtml(code) + '</code>'));
+        s = s.replace(/\\\$/g, () => hold('$'));
+        s = s.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => hold('<div class="math-block-wrap">' + renderMath(tex, true) + '</div>'));
+        s = s.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => hold('<div class="math-block-wrap">' + renderMath(tex, true) + '</div>'));
+        s = s.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => hold(renderMath(tex, false)));
+        s = s.replace(/\$([^\n$]+?)\$/g, (_, tex) => hold(renderMath(tex, false)));
+        s = escapeHtml(s);
+        s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/\n/g, '<br/>');
+        s = s.replace(/\uE000(\d+)\uE001/g, (_, idx) => tokens[Number(idx)]);
+        return s;
+      }
+
+      function renderTableBlock(lines) {
+        if (lines.length < 2) return null;
+        const parseRow = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+        const sep = lines[1].trim();
+        if (!/^\|?[\s:-]+(\|[\s:-]+)+\|?$/.test(sep)) return null;
+        const headers = parseRow(lines[0]);
+        let html = '<table><thead><tr>' + headers.map(h => '<th>' + renderInline(h) + '</th>').join('') + '</tr></thead><tbody>';
+        for (let i = 2; i < lines.length; i++) {
+          const cells = parseRow(lines[i]);
+          html += '<tr>' + cells.map(c => '<td>' + renderInline(c) + '</td>').join('') + '</tr>';
+        }
+        return html + '</tbody></table>';
+      }
+
+      function renderRich(raw) {
+        if (!raw) return '';
+        const parts = String(raw).split(/(```[\s\S]*?```)/g);
+        return parts.map(part => {
+          if (part.startsWith('```') && part.endsWith('```')) {
+            const firstNl = part.indexOf('\n');
+            const lang = firstNl > 3 ? part.slice(3, firstNl).trim().toLowerCase() : '';
+            const inner = firstNl > 3 ? part.slice(firstNl + 1, -3) : part.slice(3, -3);
+            if (lang === 'svg') return '<div class="diagram-box"><div class="diagram-svg-wrap">' + inner + '</div></div>';
+            return '<pre><code>' + escapeHtml(inner) + '</code></pre>';
+          }
+          const lines = part.split('\n'), out = [];
+          let buf = [];
+          const flushBuf = () => { if (buf.length) { out.push(renderInline(buf.join('\n'))); buf = []; } };
+          for (let i = 0; i < lines.length; i++) {
+            if (lines[i].trim().startsWith('|') && i + 1 < lines.length && lines[i + 1].trim().includes('---')) {
+              flushBuf();
+              const tLines = [];
+              while (i < lines.length && lines[i].trim().startsWith('|')) { tLines.push(lines[i]); i++; }
+              i--;
+              out.push(renderTableBlock(tLines) || renderInline(tLines.join('\n')));
+            } else buf.push(lines[i]);
+          }
+          flushBuf();
+          return out.join('');
+        }).join('');
+      }
+
+      function normalizeFill(s) {
+        return String(s || '').trim().toLowerCase()
+          .replace(/，/g, ',').replace(/；/g, ';').replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, '');
+      }
+
+      function gradeQuestion(q, ans) {
+        const pts = Number(q.points) || 0;
+        if (ans.gaveUp) {
+          ans.checked = true;
+          ans.status = ans.twinStatus === 'ok' ? 'rescued' : 'wrong';
+          ans.earnedPoints = 0;
+          return;
+        }
+        if (q.type === 'single') {
+          ans.checked = true;
+          const ok = ans.value === q.answer;
+          ans.status = ok ? 'correct' : (ans.twinStatus === 'ok' ? 'rescued' : 'wrong');
+          ans.earnedPoints = ok ? pts : 0;
+        } else if (q.type === 'multi') {
+          ans.checked = true;
+          const userArr = Array.isArray(ans.value) ? [...ans.value].sort() : [];
+          const refArr = Array.isArray(q.answer) ? [...q.answer].sort() : [];
+          const ok = userArr.length === refArr.length && userArr.every((v, i) => v === refArr[i]);
+          ans.status = ok ? 'correct' : (ans.twinStatus === 'ok' ? 'rescued' : 'wrong');
+          ans.earnedPoints = ok ? pts : 0;
+        } else if (q.type === 'fill') {
+          ans.checked = true;
+          const candidates = [q.answer].concat(Array.isArray(q.acceptedAnswers) ? q.acceptedAnswers : []).filter(Boolean);
+          const normUser = normalizeFill(ans.value);
+          const ok = normUser.length > 0 && candidates.some(c => normalizeFill(c) === normUser);
+          ans.status = ok ? 'correct' : (ans.twinStatus === 'ok' ? 'rescued' : 'wrong');
+          ans.earnedPoints = ok ? pts : 0;
+        } else if (q.type === 'step') {
+          ans.checked = true;
+          const rubric = Array.isArray(q.rubric) ? q.rubric : [];
+          let earned = 0;
+          rubric.forEach((r, idx) => { if (ans.rubricChecked && ans.rubricChecked[idx]) earned += Number(r.points) || 0; });
+          ans.earnedPoints = Math.min(earned, pts || earned);
+          if (!ans.rubricTouched && !state.submitted) {
+            ans.status = 'pending';
+          } else {
+            const ratio = pts > 0 ? ans.earnedPoints / pts : 0;
+            ans.status = ratio >= 0.8 ? 'correct' : (ans.twinStatus === 'ok' ? 'rescued' : 'wrong');
+          }
+        }
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      }
+
+      function getFilteredIndices() {
+        const out = [];
+        QUIZ_DATA.questions.forEach((q, idx) => {
+          const a = getAns(q.id);
+          if (currentFilter === 'todo' && (a.checked || a.status === 'answered')) return;
+          if (currentFilter === 'wrong' && a.status !== 'wrong' && a.status !== 'rescued') return;
+          if (currentFilter === 'ok' && a.status !== 'correct') return;
+          out.push(idx);
+        });
+        return out;
+      }
+
+      function updateHeader() {
+        document.title = (QUIZ_DATA.title || '极速刷题') + ' · oh-my-finals';
+        document.getElementById('quizTitle').textContent = (QUIZ_DATA.course ? QUIZ_DATA.course + ' · ' : '') + (QUIZ_DATA.title || '');
+        const modeMap = { drill: '⚡ 极速闯关', quiz: '📝 章节小卷', mock: '🏁 全真模考' };
+        document.getElementById('modeBadge').textContent = modeMap[QUIZ_DATA.mode] || '⚡ 极速刷题';
+
+        const qs = QUIZ_DATA.questions;
+        let doneCount = 0, correctCount = 0, wrongCount = 0, earned = 0;
+        qs.forEach(q => {
+          const a = getAns(q.id);
+          if ((a.checked && a.status !== 'pending') || a.status === 'answered') doneCount++;
+          if (a.status === 'correct') correctCount++;
+          if (a.status === 'wrong' || a.status === 'rescued') wrongCount++;
+          if (a.checked) earned += Number(a.earnedPoints) || 0;
+        });
+
+        document.getElementById('progressChip').innerHTML = '进度 <strong>' + doneCount + '/' + qs.length + '</strong>';
+        document.getElementById('scoreChip').innerHTML = '得分 <strong>' + earned + '/' + totalPoints + '</strong>';
+        document.getElementById('progressFill').style.width = (qs.length ? (doneCount / qs.length) * 100 : 0) + '%';
+        document.getElementById('sidebarStats').textContent = '已过 ' + correctCount + ' · 错题 ' + wrongCount;
+
+        const submitBtn = document.getElementById('submitExamBtn');
+        const instantWrap = document.getElementById('instantWrap');
+        if (isExamMode) {
+          instantWrap.style.display = 'none';
+          submitBtn.style.display = state.submitted ? 'none' : 'inline-flex';
+        } else {
+          instantWrap.style.display = 'flex';
+          document.getElementById('instantCheck').checked = !!state.instantGrade;
+          submitBtn.style.display = 'none';
+        }
+
+        const tChip = document.getElementById('timerChip');
+        const limitSec = (Number(QUIZ_DATA.timeLimitMinutes) || 0) * 60;
+        if (limitSec > 0) {
+          const rem = Math.max(0, limitSec - state.elapsedSeconds);
+          tChip.innerHTML = (timerPaused ? '⏸ ' : '⏱ ') + '<strong>' + formatTime(rem) + '</strong>';
+          tChip.classList.toggle('timer-warn', rem <= 180 && !state.submitted);
+        } else {
+          tChip.innerHTML = (timerPaused ? '⏸ ' : '⏱ ') + '<strong>' + formatTime(state.elapsedSeconds) + '</strong>';
+          tChip.classList.remove('timer-warn');
+        }
+
+        document.querySelectorAll('.view-tab').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.view === currentView);
+        });
+        document.getElementById('mainLayout').classList.toggle('learn-only', currentView === 'learn');
+        document.getElementById('kbdBar').style.display = currentView === 'learn' ? 'none' : 'flex';
+      }
+
+      function renderSidebar() {
+        const list = document.getElementById('qList');
+        list.innerHTML = '';
+        const indices = getFilteredIndices();
+        if (!indices.length) {
+          list.innerHTML = '<div class="empty-filter">🎉 当前筛选下暂无题目</div>';
+          return;
+        }
+        indices.forEach(idx => {
+          const q = QUIZ_DATA.questions[idx];
+          const a = getAns(q.id);
+          const item = document.createElement('div');
+          item.className = 'q-item' + (idx === state.currentIndex ? ' active' : '');
+          const dotClass = a.status ? 'status-dot ' + a.status : 'status-dot';
+          const pClass = (q.priority || '').toUpperCase() === 'P0' ? 'tag p0' : 'tag p1';
+          item.innerHTML =
+            '<span class="' + dotClass + '"></span>' +
+            '<div class="q-item-meta">' +
+              '<div class="q-item-top">' +
+                '<span class="q-id">' + escapeHtml(q.id) + '</span>' +
+                (q.priority ? '<span class="' + pClass + '">' + escapeHtml(q.priority) + '</span>' : '') +
+                (q.difficulty ? '<span class="tag lvl">' + escapeHtml(q.difficulty) + '</span>' : '') +
+                '<span style="margin-left:auto;color:var(--text-dim);font-family:var(--font-mono);">' + (q.points || 0) + '分</span>' +
+              '</div>' +
+              '<div class="q-topic">' + escapeHtml(q.topic || '') + '</div>' +
+            '</div>';
+          item.addEventListener('click', () => {
+            state.currentIndex = idx;
+            saveState();
+            renderAll();
+          });
+          list.appendChild(item);
+        });
+      }
+
+      function renderSummaryCard() {
+        const qs = QUIZ_DATA.questions;
+        let earned = 0, correct = 0, wrong = 0;
+        const topicMap = {};
+        qs.forEach(q => {
+          const a = getAns(q.id);
+          const pts = Number(q.points) || 0;
+          const got = a.checked ? (Number(a.earnedPoints) || 0) : 0;
+          earned += got;
+          if (a.status === 'correct') correct++;
+          if (a.status === 'wrong' || a.status === 'rescued') wrong++;
+          const tp = q.topic || '综合';
+          if (!topicMap[tp]) topicMap[tp] = { got: 0, total: 0 };
+          topicMap[tp].got += got;
+          topicMap[tp].total += pts;
+        });
+        const pct = totalPoints > 0 ? Math.round((earned / totalPoints) * 100) : 0;
+        const topics = Object.entries(topicMap).sort((a, b) => (a[1].got / (a[1].total || 1)) - (b[1].got / (b[1].total || 1)));
+        const barsHtml = topics.map(([name, t]) => {
+          const r = t.total > 0 ? Math.round((t.got / t.total) * 100) : 0;
+          const cls = r < 60 ? 'low' : (r < 85 ? 'mid' : '');
+          return '<div class="topic-bar-row">' +
+            '<span class="topic-bar-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</span>' +
+            '<div class="topic-bar-track"><div class="topic-bar-fill ' + cls + '" style="width:' + r + '%"></div></div>' +
+            '<span style="font-family:var(--font-mono);width:70px;text-align:right;">' + t.got + '/' + t.total + '分</span>' +
+          '</div>';
+        }).join('');
+
+        return '<div class="summary-card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '<strong style="font-size:16px;">📊 ' + (isExamMode ? '交卷诊断报告' : '本轮极速刷题战报') + '</strong>' +
+            '<div class="action-group">' +
+              '<button class="btn btn-primary" onclick="window.__copyReport()">📋 一键复制报告贴给 AI</button>' +
+              (wrong > 0 ? '<button class="btn btn-red" onclick="window.__filterWrong()">🔴 只看错题复盘 (' + wrong + ')</button>' : '') +
+              (!isExamMode ? '<button class="btn btn-sm" onclick="window.__closeSummary()">收起</button>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="summary-grid">' +
+            '<div class="stat-tile"><div class="stat-val" style="color:' + (pct >= 80 ? 'var(--green)' : (pct >= 60 ? 'var(--amber)' : 'var(--red)')) + ';">' + earned + '/' + totalPoints + '</div><div class="stat-lbl">总分（' + pct + '%）</div></div>' +
+            '<div class="stat-tile"><div class="stat-val" style="color:var(--green);">' + correct + '</div><div class="stat-lbl">已过题数</div></div>' +
+            '<div class="stat-tile"><div class="stat-val" style="color:var(--red);">' + wrong + '</div><div class="stat-lbl">待补错题</div></div>' +
+            '<div class="stat-tile"><div class="stat-val">' + formatTime(state.elapsedSeconds) + '</div><div class="stat-lbl">用时</div></div>' +
+          '</div>' +
+          '<div style="font-size:12.5px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">各考点得分率（薄弱点排最前）</div>' +
+          barsHtml +
+        '</div>';
+      }
+
+      // ===== 5-Minute High-Density Knowledge Cram View =====
+      function renderLearnView() {
+        const stage = document.getElementById('stage');
+        const blurCls = spoilerMode ? ' spoiler-blur' : '';
+        let html = '<div class="learn-bar">' +
+          '<div><strong style="font-size:15px;">📚 5 分钟高频考点速览</strong><div style="font-size:12.5px;color:var(--text-muted);">先用 3–5 分钟把高频公式、图解与防坑口诀扫一遍，再立刻切回「⚡ 刷题模式」开打！</div></div>' +
+          '<div class="action-group">' +
+            '<button class="btn ' + (spoilerMode ? 'btn-amber' : '') + '" id="toggleSpoilerBtn">' + (spoilerMode ? '👁 关闭遮罩（显示全部）' : '🙈 开启遮罩自测') + '</button>' +
+            '<button class="btn btn-primary" id="startQuizFromLearnBtn">⚡ 扫盲完毕 · 立刻刷题</button>' +
+          '</div>' +
+        '</div>';
+
+        const csList = Array.isArray(QUIZ_DATA.cheatsheet) ? QUIZ_DATA.cheatsheet : [];
+        if (csList.length) {
+          html += '<div class="learn-grid">';
+          csList.forEach(c => {
+            html += '<div class="learn-card rt">' +
+              '<div class="learn-card-head"><strong style="color:var(--accent);">📌 ' + escapeHtml(c.title || '高频速查') + '</strong><span class="tag">速查卡</span></div>' +
+              '<div class="' + blurCls + '">' + renderRich(c.body || '') + '</div>' +
+              renderDiagrams(c) +
+            '</div>';
+          });
+          html += '</div>';
+        }
+
+        html += '<div style="font-size:13px;font-weight:800;color:var(--text-muted);margin-top:4px;">🎯 本轮必考题型与防坑图解（点击题目可直跳开刷）</div>';
+        html += '<div class="learn-grid">';
+        QUIZ_DATA.questions.forEach((q, idx) => {
+          const em = q.emergency || {};
+          const pClass = (q.priority || '').toUpperCase() === 'P0' ? 'tag p0' : 'tag p1';
+          html += '<div class="learn-card">' +
+            '<div class="learn-card-head">' +
+              '<div class="q-badges">' +
+                '<span class="q-id">' + escapeHtml(q.id) + '</span>' +
+                (q.priority ? '<span class="' + pClass + '">' + escapeHtml(q.priority) + '</span>' : '') +
+                (q.difficulty ? '<span class="tag lvl">' + escapeHtml(q.difficulty) + '</span>' : '') +
+                '<strong>' + escapeHtml(q.topic || '') + '</strong>' +
+              '</div>' +
+              '<button class="btn btn-sm btn-primary" data-jump-q="' + idx + '">去刷这题 →</button>' +
+            '</div>' +
+            renderDiagrams(em.diagram || em.diagrams ? em : q) +
+            (em.concept ? '<div class="em-section rt"><div class="em-label">📌 核心知识点</div><div class="' + blurCls + '">' + renderRich(em.concept) + '</div></div>' : '') +
+            (em.firstStep ? '<div class="em-section rt"><div class="em-label">🎯 题眼 → 破题第一步</div><div class="' + blurCls + '">' + renderRich(em.firstStep) + '</div></div>' : '') +
+            (em.trapRule ? '<div class="em-section em-trap rt"><div class="em-label">⚠️ 考场防坑口诀</div><div class="' + blurCls + '">' + renderRich(em.trapRule) + '</div></div>' : '') +
+          '</div>';
+        });
+        html += '</div>';
+
+        stage.innerHTML = html;
+
+        const spBtn = document.getElementById('toggleSpoilerBtn');
+        if (spBtn) spBtn.addEventListener('click', () => { spoilerMode = !spoilerMode; renderAll(); });
+        const sqBtn = document.getElementById('startQuizFromLearnBtn');
+        if (sqBtn) sqBtn.addEventListener('click', () => { currentView = 'quiz'; renderAll(); });
+        document.querySelectorAll('[data-jump-q]').forEach(b => {
+          b.addEventListener('click', () => {
+            state.currentIndex = Number(b.getAttribute('data-jump-q'));
+            currentView = 'quiz';
+            saveState();
+            renderAll();
+          });
+        });
+        document.querySelectorAll('.spoiler-blur').forEach(el => {
+          el.addEventListener('click', () => el.classList.toggle('revealed'));
+        });
+      }
+
+      function renderEmergencyCard(q, a) {
+        const em = q.emergency || {};
+        const isCorrect = a.status === 'correct';
+        const isRescued = a.status === 'rescued';
+        const isPending = a.status === 'pending';
+        const cls = 'emergency-card' + (isCorrect ? ' ok-mode' : (isRescued ? ' rescued-mode' : (isPending ? ' pending-mode' : '')));
+        const badgeText = isPending
+          ? '📝 标准步骤图解（请在上方勾选你写对的步骤或点「全对」）'
+          : (isCorrect ? '✅ 深度解析与图解复盘' : (isRescued ? '🟡 已通过当场反杀（待跨轮复测）' : '🆘 20 秒知识点急救卡'));
+
+        let html = '<div class="' + cls + '"><div class="em-title"><span>' + badgeText + '</span>' +
+          (q.source ? '<span class="q-source">出处: ' + escapeHtml(q.source) + '</span>' : '') + '</div>';
+        html += renderDiagrams(em);
+        if (em.concept) html += '<div class="em-section rt"><div class="em-label">📌 核心知识点（3行打穿）</div>' + renderRich(em.concept) + '</div>';
+        if (em.firstStep) html += '<div class="em-section rt"><div class="em-label">🎯 题眼 → 破题第一步</div>' + renderRich(em.firstStep) + '</div>';
+        if (em.solution) html += '<div class="em-section rt"><div class="em-label">✅ 标准步骤解法</div>' + renderRich(em.solution) + '</div>';
+        if (em.trapRule) html += '<div class="em-section em-trap rt"><div class="em-label">⚠️ 一句话防坑法则（将同步进小抄）</div>' + renderRich(em.trapRule) + '</div>';
+        if (em.twin && em.twin.prompt) {
+          html += '<div class="twin-box rt">' +
+            '<div class="em-label" style="color:var(--accent);">🔁 当场反杀验证小题（确认真懂）</div>' +
+            '<div>' + renderRich(em.twin.prompt) + '</div>' +
+            renderDiagrams(em.twin) +
+            '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<button class="btn" id="toggleTwinBtn">' + (a.twinRevealed ? '隐藏反杀答案' : '👀 核对反杀答案') + '</button>' +
+              (a.twinRevealed ? (
+                '<button class="btn btn-green" id="twinOkBtn">' + (a.twinStatus === 'ok' ? '✓ 反杀成功' : '我做对了（标记待复测）') + '</button>' +
+                '<button class="btn btn-red" id="twinFailBtn">' + (a.twinStatus === 'fail' ? '✓ 仍需重做' : '还是卡壳（留 🔴）') + '</button>'
+              ) : '') +
+            '</div>' +
+            (a.twinRevealed ? '<div class="twin-answer"><strong>答案：</strong>' + renderRich(em.twin.answer || '') + '</div>' : '') +
+          '</div>';
+        }
+        return html + '</div>';
+      }
+
+      function renderStage() {
+        if (currentView === 'learn') { renderLearnView(); return; }
+        const stage = document.getElementById('stage');
+        const q = QUIZ_DATA.questions[state.currentIndex];
+        if (!q) return;
+        const a = getAns(q.id);
+        const revealAllowed = !isExamMode ? a.checked : state.submitted;
+        const typeLabelMap = { single: '单选', multi: '多选', fill: '填空/短答', step: '计算/模拟/证明大题' };
+        const pClass = (q.priority || '').toUpperCase() === 'P0' ? 'tag p0' : 'tag p1';
+        const allDoneDrill = !isExamMode && QUIZ_DATA.questions.every(qq => {
+          const aa = getAns(qq.id);
+          return aa.checked && aa.status !== 'pending';
+        });
+
+        let html = '';
+        if ((isExamMode && state.submitted) || (!isExamMode && (showDrillSummary || allDoneDrill))) {
+          html += renderSummaryCard();
+        }
+
+        const fIndices = getFilteredIndices();
+        const posInFilter = fIndices.indexOf(state.currentIndex);
+        const hasPrev = posInFilter > 0 || (posInFilter === -1 && state.currentIndex > 0);
+        const hasNext = (posInFilter >= 0 && posInFilter < fIndices.length - 1) || (posInFilter === -1 && state.currentIndex < QUIZ_DATA.questions.length - 1);
+
+        html += '<div class="card">';
+        html += '<div class="q-header">' +
+          '<div class="q-badges">' +
+            '<span class="q-id" style="font-size:15px;">' + escapeHtml(q.id) + '</span>' +
+            '<span class="tag">' + (typeLabelMap[q.type] || q.type) + '</span>' +
+            (q.priority ? '<span class="' + pClass + '">' + escapeHtml(q.priority) + '</span>' : '') +
+            (q.difficulty ? '<span class="tag lvl">' + escapeHtml(q.difficulty) + '</span>' : '') +
+            '<span class="tag">' + escapeHtml(q.topic || '') + '</span>' +
+            '<span class="tag" style="color:var(--green);">' + (q.points || 0) + ' 分</span>' +
+          '</div>' +
+          (q.source ? '<span class="q-source">[' + escapeHtml(q.source) + ']</span>' : '') +
+        '</div>';
+
+        html += '<div class="q-prompt rt">' + renderRich(q.prompt) + '</div>';
+        html += renderDiagrams(q);
+
+        if (q.type === 'single' || q.type === 'multi') {
+          const letters = 'ABCDEFGH';
+          html += '<div class="options-grid">';
+          (q.options || []).forEach((opt, idx) => {
+            const isSel = q.type === 'single' ? a.value === idx : (Array.isArray(a.value) && a.value.includes(idx));
+            let cls = 'opt-btn';
+            if (revealAllowed) {
+              const isRight = q.type === 'single' ? q.answer === idx : (Array.isArray(q.answer) && q.answer.includes(idx));
+              if (isRight) cls += ' correct';
+              else if (isSel) cls += ' wrong';
+            } else if (isSel) cls += ' selected';
+            html += '<button class="' + cls + '" data-opt="' + idx + '"' + (revealAllowed ? ' disabled' : '') + '>' +
+              '<span class="opt-key">' + (letters[idx] || (idx + 1)) + '</span>' +
+              '<span class="rt" style="flex:1;">' + renderRich(opt) + '</span>' +
+            '</button>';
+          });
+          html += '</div>';
+        } else if (q.type === 'fill') {
+          html += '<div class="fill-wrap">' +
+            '<input class="text-input" id="fillInput" type="text" placeholder="输入简明答案（支持数值、表达式、数组等）..." value="' + escapeHtml(a.value || '') + '"' + (revealAllowed ? ' disabled' : '') + ' />' +
+            (!isExamMode && !revealAllowed ? '<button class="btn btn-primary" id="checkFillBtn">确认 [Enter]</button>' : '') +
+          '</div>';
+          if (revealAllowed) {
+            html += '<div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);">' +
+              '<div class="rt"><strong>参考答案：</strong>' + renderRich(q.answer || '') + '</div>' +
+              '<div class="action-group">' +
+                '<button class="btn btn-green" id="overrideOkBtn">算我做对</button>' +
+                '<button class="btn btn-red" id="overrideWrongBtn">确实做错</button>' +
+              '</div>' +
+            '</div>';
+          }
+        } else if (q.type === 'step') {
+          html += '<textarea class="scratch-area" id="stepScratch" placeholder="可选：在这里记下关键步骤或最终答案（也可以草稿纸算完直接点「展开步骤分核对」）...">' + escapeHtml(a.value || '') + '</textarea>';
+          if (!revealAllowed && !isExamMode) {
+            html += '<div style="margin-top:10px;"><button class="btn btn-primary" id="revealRubricBtn">✅ 写完了 · 展开步骤分核对 [Enter]</button></div>';
+          }
+          if (revealAllowed) {
+            const rubric = Array.isArray(q.rubric) ? q.rubric : [];
+            const maxPts = Number(q.points) || rubric.reduce((s, r) => s + (Number(r.points) || 0), 0);
+            html += '<div class="rubric-box">' +
+              '<div class="rubric-head">' +
+                '<span>📝 步骤分自评（勾选写对的步骤）</span>' +
+                '<div class="action-group" style="align-items:center;">' +
+                  '<button class="btn btn-sm btn-green" id="rubricAllBtn">✓ 全对 (+' + maxPts + '分)</button>' +
+                  '<button class="btn btn-sm" id="rubricClearBtn">清空</button>' +
+                  '<span style="font-family:var(--font-mono);color:var(--green);">已得 ' + (a.earnedPoints || 0) + ' / ' + maxPts + ' 分</span>' +
+                '</div>' +
+              '</div>' +
+              (q.answer ? '<div class="rt" style="margin-bottom:10px;padding:8px 10px;border-radius:7px;background:var(--bg-card);border:1px solid var(--border);"><strong>关键结论：</strong>' + renderRich(q.answer) + '</div>' : '') +
+              rubric.map((r, idx) => {
+                const chk = a.rubricChecked && a.rubricChecked[idx] ? ' checked' : '';
+                return '<label class="rubric-row">' +
+                  '<input type="checkbox" data-rubric="' + idx + '"' + chk + ' />' +
+                  '<span class="rt" style="flex:1;">' + renderRich(r.step) + '</span>' +
+                  '<span class="rubric-pts">+' + r.points + ' 分</span>' +
+                '</label>';
+              }).join('') +
+            '</div>';
+          }
+        }
+
+        const hints = Array.isArray(q.hints) ? q.hints : [];
+        if (a.hintsShown > 0 && hints.length > 0) {
+          html += '<div class="hints-box">';
+          for (let i = 0; i < Math.min(a.hintsShown, hints.length); i++) {
+            html += '<div class="hint-item rt"><strong>提示 ' + (i + 1) + '：</strong>' + renderRich(hints[i]) + '</div>';
+          }
+          html += '</div>';
+        }
+
+        html += '<div class="action-bar">' +
+          '<div class="action-group">' +
+            (hints.length > 0 && a.hintsShown < hints.length && (!isExamMode || state.submitted)
+              ? '<button class="btn btn-amber" id="hintBtn">💡 提示 (' + a.hintsShown + '/' + hints.length + ') [H]</button>' : '') +
+            (!isExamMode && !revealAllowed
+              ? '<button class="btn btn-red" id="giveUpBtn">🆘 不会 · 20秒急救 [X]</button>' : '') +
+            (!isExamMode && !revealAllowed && q.type === 'multi'
+              ? '<button class="btn btn-primary" id="submitMultiBtn">提交多选 [Enter]</button>' : '') +
+            (!isExamMode && !revealAllowed && q.type === 'single' && !state.instantGrade
+              ? '<button class="btn btn-primary" id="submitSingleBtn">确认答案 [Enter]</button>' : '') +
+          '</div>' +
+          '<div class="action-group">' +
+            '<button class="btn" id="prevBtn"' + (!hasPrev ? ' disabled' : '') + '>← 上一题</button>' +
+            (hasNext
+              ? '<button class="btn btn-primary" id="nextBtn">下一题 →</button>'
+              : (isExamMode && !state.submitted
+                  ? '<button class="btn btn-primary" id="finishExamBtn">🏁 交卷批改</button>'
+                  : '<button class="btn btn-green" id="doneReportBtn">📤 复制复盘给 AI</button>')) +
+          '</div>' +
+        '</div>';
+        html += '</div>';
+
+        if (revealAllowed) {
+          if (a.status === 'correct' && !a.showEmergency && !isExamMode) {
+            html += '<div class="fast-ok">' +
+              '<span class="rt">✅ <strong>秒过！</strong>' + (q.emergency && q.emergency.trapRule ? ' 核心防坑：' + renderRich(q.emergency.trapRule) : '') + '</span>' +
+              '<div class="action-group">' +
+                '<button class="btn" id="expandEmBtn">展开图解与详解</button>' +
+                (hasNext ? '<button class="btn btn-primary" id="fastNextBtn">下一题 [Enter] →</button>' : '') +
+              '</div>' +
+            '</div>';
+          } else {
+            html += renderEmergencyCard(q, a);
+          }
+        }
+
+        stage.innerHTML = html;
+        bindStageEvents(q, a, revealAllowed);
+      }
+
+      function bindStageEvents(q, a, revealAllowed) {
+        document.querySelectorAll('.opt-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (revealAllowed) return;
+            const idx = Number(btn.getAttribute('data-opt'));
+            if (q.type === 'single') {
+              a.value = idx;
+              if (isExamMode) a.status = 'answered';
+              else if (state.instantGrade) {
+                gradeQuestion(q, a);
+                if (a.status !== 'correct') a.showEmergency = true;
+              }
+            } else if (q.type === 'multi') {
+              const arr = Array.isArray(a.value) ? [...a.value] : [];
+              const pos = arr.indexOf(idx);
+              if (pos >= 0) arr.splice(pos, 1); else arr.push(idx);
+              a.value = arr;
+              if (isExamMode) a.status = arr.length ? 'answered' : null;
+            }
+            saveState();
+            renderAll();
+          });
+        });
+
+        const fillInput = document.getElementById('fillInput');
+        if (fillInput) {
+          if (!revealAllowed && document.activeElement !== fillInput) {
+            try { fillInput.focus({ preventScroll: true }); } catch (e) {}
+          }
+          fillInput.addEventListener('input', () => {
+            a.value = fillInput.value;
+            if (isExamMode) a.status = fillInput.value.trim() ? 'answered' : null;
+            saveState();
+            updateHeader();
+            renderSidebar();
+          });
+          fillInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !isExamMode && !revealAllowed) {
+              e.preventDefault();
+              gradeQuestion(q, a);
+              if (a.status !== 'correct') a.showEmergency = true;
+              saveState();
+              renderAll();
+            }
+          });
+        }
+
+        const checkFillBtn = document.getElementById('checkFillBtn');
+        if (checkFillBtn) {
+          checkFillBtn.addEventListener('click', () => {
+            gradeQuestion(q, a);
+            if (a.status !== 'correct') a.showEmergency = true;
+            saveState();
+            renderAll();
+          });
+        }
+
+        const overrideOk = document.getElementById('overrideOkBtn');
+        if (overrideOk) overrideOk.addEventListener('click', () => { a.status = 'correct'; a.earnedPoints = Number(q.points) || 0; a.gaveUp = false; saveState(); renderAll(); toast('已标记为做对'); });
+        const overrideWrong = document.getElementById('overrideWrongBtn');
+        if (overrideWrong) overrideWrong.addEventListener('click', () => { a.status = 'wrong'; a.earnedPoints = 0; a.showEmergency = true; saveState(); renderAll(); toast('已记入错题'); });
+
+        const stepScratch = document.getElementById('stepScratch');
+        if (stepScratch) {
+          stepScratch.addEventListener('input', () => {
+            a.value = stepScratch.value;
+            if (isExamMode && !state.submitted) a.status = stepScratch.value.trim() ? 'answered' : null;
+            saveState();
+          });
+        }
+
+        const revealRubricBtn = document.getElementById('revealRubricBtn');
+        if (revealRubricBtn) {
+          revealRubricBtn.addEventListener('click', () => {
+            a.checked = true;
+            a.showEmergency = true;
+            gradeQuestion(q, a);
+            saveState();
+            renderAll();
+          });
+        }
+
+        const rubricAllBtn = document.getElementById('rubricAllBtn');
+        if (rubricAllBtn) {
+          rubricAllBtn.addEventListener('click', () => {
+            a.rubricChecked = {};
+            (q.rubric || []).forEach((_, idx) => { a.rubricChecked[idx] = true; });
+            a.rubricTouched = true;
+            a.gaveUp = false;
+            gradeQuestion(q, a);
+            saveState();
+            renderAll();
+            toast('🎉 步骤全对，满分通过！');
+          });
+        }
+        const rubricClearBtn = document.getElementById('rubricClearBtn');
+        if (rubricClearBtn) {
+          rubricClearBtn.addEventListener('click', () => {
+            a.rubricChecked = {};
+            a.rubricTouched = true;
+            gradeQuestion(q, a);
+            saveState();
+            renderAll();
+          });
+        }
+
+        document.querySelectorAll('input[data-rubric]').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const idx = cb.getAttribute('data-rubric');
+            if (!a.rubricChecked) a.rubricChecked = {};
+            a.rubricChecked[idx] = cb.checked;
+            a.rubricTouched = true;
+            a.gaveUp = false;
+            gradeQuestion(q, a);
+            saveState();
+            renderAll();
+          });
+        });
+
+        const hintBtn = document.getElementById('hintBtn');
+        if (hintBtn) hintBtn.addEventListener('click', () => { a.hintsShown = (a.hintsShown || 0) + 1; saveState(); renderAll(); });
+
+        const giveUpBtn = document.getElementById('giveUpBtn');
+        if (giveUpBtn) giveUpBtn.addEventListener('click', () => { a.gaveUp = true; a.rubricTouched = true; a.showEmergency = true; gradeQuestion(q, a); saveState(); renderAll(); });
+
+        const submitSingleBtn = document.getElementById('submitSingleBtn');
+        if (submitSingleBtn) submitSingleBtn.addEventListener('click', () => {
+          if (a.value === null || a.value === undefined) return toast('请先选一个选项，或点「不会」');
+          gradeQuestion(q, a);
+          if (a.status !== 'correct') a.showEmergency = true;
+          saveState(); renderAll();
+        });
+
+        const submitMultiBtn = document.getElementById('submitMultiBtn');
+        if (submitMultiBtn) submitMultiBtn.addEventListener('click', () => {
+          if (!Array.isArray(a.value) || a.value.length === 0) return toast('请至少选一个选项，或点「不会」');
+          gradeQuestion(q, a);
+          if (a.status !== 'correct') a.showEmergency = true;
+          saveState(); renderAll();
+        });
+
+        const prevBtn = document.getElementById('prevBtn');
+        if (prevBtn) prevBtn.addEventListener('click', () => goDelta(-1));
+        const nextBtn = document.getElementById('nextBtn');
+        if (nextBtn) nextBtn.addEventListener('click', () => goDelta(1));
+        const fastNextBtn = document.getElementById('fastNextBtn');
+        if (fastNextBtn) fastNextBtn.addEventListener('click', () => goDelta(1));
+        const expandEmBtn = document.getElementById('expandEmBtn');
+        if (expandEmBtn) expandEmBtn.addEventListener('click', () => { a.showEmergency = true; saveState(); renderAll(); });
+        const finishExamBtn = document.getElementById('finishExamBtn');
+        if (finishExamBtn) finishExamBtn.addEventListener('click', submitFullExam);
+        const doneReportBtn = document.getElementById('doneReportBtn');
+        if (doneReportBtn) doneReportBtn.addEventListener('click', copyReport);
+        const toggleTwinBtn = document.getElementById('toggleTwinBtn');
+        if (toggleTwinBtn) toggleTwinBtn.addEventListener('click', () => { a.twinRevealed = !a.twinRevealed; saveState(); renderAll(); });
+        const twinOkBtn = document.getElementById('twinOkBtn');
+        if (twinOkBtn) twinOkBtn.addEventListener('click', () => { a.twinStatus = 'ok'; if (a.status === 'wrong' || a.status === 'pending') a.status = 'rescued'; saveState(); renderAll(); toast('反杀成功！已标为 🟡 待复测'); });
+        const twinFailBtn = document.getElementById('twinFailBtn');
+        if (twinFailBtn) twinFailBtn.addEventListener('click', () => { a.twinStatus = 'fail'; if (a.status === 'rescued' || a.status === 'pending') a.status = 'wrong'; saveState(); renderAll(); toast('保留 🔴 待重做，复盘时重点讲透'); });
+      }
+
+      // Respects active sidebar filter (e.g., review ONLY wrong questions smoothly!)
+      function goDelta(d) {
+        const fIndices = getFilteredIndices();
+        const pos = fIndices.indexOf(state.currentIndex);
+        let nextIdx = -1;
+        if (pos >= 0) {
+          const nextPos = pos + d;
+          if (nextPos >= 0 && nextPos < fIndices.length) nextIdx = fIndices[nextPos];
+        } else {
+          const cand = state.currentIndex + d;
+          if (cand >= 0 && cand < QUIZ_DATA.questions.length) nextIdx = cand;
+        }
+        if (nextIdx >= 0) {
+          state.currentIndex = nextIdx;
+          saveState();
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+
+      function submitFullExam() {
+        const unanswered = QUIZ_DATA.questions.filter(q => {
+          const a = getAns(q.id);
+          return a.value === null || a.value === '' || (Array.isArray(a.value) && a.value.length === 0);
+        }).length;
+        if (unanswered > 0 && !confirm('还有 ' + unanswered + ' 题未填答案，确认现在交卷批改吗？')) return;
+        state.submitted = true;
+        timerPaused = true;
+        QUIZ_DATA.questions.forEach(q => { const a = getAns(q.id); gradeQuestion(q, a); a.showEmergency = true; });
+        saveState();
+        renderAll();
+        toast('交卷完成！请核对大题步骤分并复制报告给 AI');
+      }
+
+      function formatUserAnswer(q, a) {
+        const letters = 'ABCDEFGH';
+        if (q.type === 'single') return a.value != null ? ('选了 ' + (letters[a.value] || a.value)) : '未作答';
+        if (q.type === 'multi') return Array.isArray(a.value) && a.value.length ? ('选了 ' + a.value.map(i => letters[i] || i).join('')) : '未作答';
+        return a.value ? String(a.value).slice(0, 140) : '未填写文字';
+      }
+
+      function buildMarkdownReport() {
+        const qs = QUIZ_DATA.questions;
+        let earned = 0, correct = 0;
+        const missed = [], passed = [];
+        qs.forEach(q => {
+          const a = getAns(q.id);
+          const got = a.checked ? (Number(a.earnedPoints) || 0) : 0;
+          earned += got;
+          if (a.status === 'correct') { correct++; passed.push(q.id + '(' + q.topic + ')'); }
+          else if (a.checked || a.gaveUp) {
+            const missedSteps = [];
+            if (q.type === 'step' && Array.isArray(q.rubric)) {
+              q.rubric.forEach((r, idx) => { if (!a.rubricChecked || !a.rubricChecked[idx]) missedSteps.push(r.step + '(-' + r.points + '分)'); });
+            }
+            missed.push({
+              id: q.id, topic: q.topic, priority: q.priority || 'P1', difficulty: q.difficulty || 'L2',
+              status: a.status === 'rescued' ? '🟡待复测(已通过当场变式)' : '🔴待重做',
+              score: got + '/' + (q.points || 0), gaveUp: a.gaveUp,
+              userAnswer: formatUserAnswer(q, a), missedSteps: missedSteps,
+              trapRule: (q.emergency && q.emergency.trapRule) || ''
+            });
+          }
+        });
+        const pct = totalPoints > 0 ? Math.round((earned / totalPoints) * 100) : 0;
+        const lines = [
+          '# oh-my-finals 网页刷题复盘报告',
+          '- **课程**：' + (QUIZ_DATA.course || '') + ' (`' + (QUIZ_DATA.courseSlug || '') + '`)',
+          '- **刷题集**：' + (QUIZ_DATA.title || '') + ' (`' + (QUIZ_DATA.id || '') + '` · ' + (QUIZ_DATA.mode || 'drill') + ')',
+          '- **总分**：' + earned + ' / ' + totalPoints + '（' + pct + '%） | 通过 ' + correct + '/' + qs.length + ' 题 | 用时 ' + formatTime(state.elapsedSeconds),
+          ''
+        ];
+        if (!missed.length) {
+          lines.push('## ✅ 本轮全过，无错题！');
+          lines.push('- 已掌握考点：' + passed.join('、'));
+        } else {
+          lines.push('## 🔴 错题与薄弱点清单（请同步至 mistakes.md / syllabus.md / cheatsheet.md 并重点急救）');
+          missed.forEach(m => {
+            lines.push('### ' + m.id + ' | ' + m.status + ' | ' + m.topic + ' (' + m.priority + '/' + m.difficulty + ', 得分 ' + m.score + ')');
+            lines.push('- 作答情况：' + (m.gaveUp ? '直接点了「不会」' : m.userAnswer));
+            if (m.missedSteps.length) lines.push('- 失分步骤：' + m.missedSteps.join('；'));
+            if (m.trapRule) lines.push('- 防坑要点：' + m.trapRule);
+          });
+          if (passed.length) { lines.push(''); lines.push('## 🟢 已掌握题目'); lines.push(passed.join('、')); }
+        }
+        return lines.join('\n');
+      }
+
+      function copyReport() {
+        const md = buildMarkdownReport();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(md).then(() => toast('✅ 复盘报告已复制！直接粘贴发给 AI 即可同步错题本')).catch(() => fallbackCopy(md));
+        } else fallbackCopy(md);
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('✅ 复盘报告已复制！粘贴给 AI 即可'); }
+        catch (e) { alert('请手动复制：\n\n' + text); }
+        document.body.removeChild(ta);
+      }
+
+      function downloadReport() {
+        const blob = new Blob([buildMarkdownReport()], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = (QUIZ_DATA.id || 'finals-review') + '-report.md'; a.click();
+        URL.revokeObjectURL(url); toast('已下载复盘 Markdown');
+      }
+
+      function renderCheatsheet() {
+        const body = document.getElementById('cheatsheetBody');
+        const list = Array.isArray(QUIZ_DATA.cheatsheet) ? QUIZ_DATA.cheatsheet : [];
+        if (!list.length) { body.innerHTML = '<div class="cs-card">本刷题集暂未内嵌小抄，可对 AI 说「生成急救小抄」补充。</div>'; return; }
+        body.innerHTML = list.map(c =>
+          '<div class="cs-card rt"><h4>' + escapeHtml(c.title || '要点') + '</h4><div>' + renderRich(c.body || '') + '</div>' + renderDiagrams(c) + '</div>'
+        ).join('');
+      }
+
+      function toggleDrawer(open) {
+        const drawer = document.getElementById('cheatsheetDrawer');
+        const bg = document.getElementById('drawerBackdrop');
+        const next = typeof open === 'boolean' ? open : !drawer.classList.contains('open');
+        drawer.classList.toggle('open', next);
+        bg.classList.toggle('open', next);
+      }
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme || 'dark');
+        document.getElementById('themeBtn').textContent = state.theme === 'light' ? '🌙' : '☀️';
+      }
+
+      function renderAll() {
+        applyTheme();
+        updateHeader();
+        renderSidebar();
+        renderStage();
+      }
+
+      window.__copyReport = copyReport;
+      window.__closeSummary = () => { showDrillSummary = false; renderAll(); };
+      window.__filterWrong = () => {
+        currentView = 'quiz';
+        currentFilter = 'wrong';
+        document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p.dataset.filter === 'wrong'));
+        const indices = getFilteredIndices();
+        if (indices.length) state.currentIndex = indices[0];
+        renderAll();
+      };
+
+      document.querySelectorAll('.view-tab').forEach(tab => {
+        tab.addEventListener('click', () => { currentView = tab.dataset.view; renderAll(); });
+      });
+      document.getElementById('summaryToggleBtn').addEventListener('click', () => {
+        if (isExamMode && !state.submitted) return toast('模考/小卷模式交卷后自动生成诊断战报');
+        currentView = 'quiz';
+        showDrillSummary = !showDrillSummary;
+        renderAll();
+      });
+      document.getElementById('cheatsheetBtn').addEventListener('click', () => toggleDrawer());
+      document.getElementById('closeDrawerBtn').addEventListener('click', () => toggleDrawer(false));
+      document.getElementById('drawerBackdrop').addEventListener('click', () => toggleDrawer(false));
+      document.getElementById('exportBtn').addEventListener('click', copyReport);
+      document.getElementById('downloadBtn').addEventListener('click', downloadReport);
+      document.getElementById('submitExamBtn').addEventListener('click', submitFullExam);
+      document.getElementById('themeBtn').addEventListener('click', () => { state.theme = state.theme === 'light' ? 'dark' : 'light'; saveState(); applyTheme(); });
+      document.getElementById('timerChip').addEventListener('click', () => { timerPaused = !timerPaused; updateHeader(); });
+      document.getElementById('instantCheck').addEventListener('change', (e) => { state.instantGrade = e.target.checked; saveState(); });
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        if (!confirm('确定清空当前刷题进度与作答记录重新开始吗？')) return;
+        const theme = state.theme;
+        state = defaultState(); state.theme = theme;
+        timerPaused = false; showDrillSummary = false;
+        saveState(); renderAll(); toast('已重置进度');
+      });
+      document.querySelectorAll('.filter-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          currentFilter = pill.dataset.filter;
+          document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p === pill));
+          const indices = getFilteredIndices();
+          if (indices.length && !indices.includes(state.currentIndex)) state.currentIndex = indices[0];
+          renderAll();
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+        if (e.key === 'Escape') {
+          if (typing) { e.target.blur(); return; }
+          toggleDrawer(false); return;
+        }
+        if (typing) return;
+
+        const key = e.key.toLowerCase();
+        if (key === 'k') { e.preventDefault(); toggleDrawer(); return; }
+        if (key === 'l') { e.preventDefault(); currentView = currentView === 'quiz' ? 'learn' : 'quiz'; renderAll(); return; }
+        if (currentView !== 'quiz') return;
+
+        const q = QUIZ_DATA.questions[state.currentIndex];
+        const a = getAns(q.id);
+        const revealAllowed = !isExamMode ? a.checked : state.submitted;
+
+        if (e.key === 'ArrowLeft') { e.preventDefault(); goDelta(-1); return; }
+        if (e.key === 'ArrowRight') { e.preventDefault(); goDelta(1); return; }
+        if (key === 'h') { const btn = document.getElementById('hintBtn'); if (btn) { e.preventDefault(); btn.click(); } return; }
+        if (key === 'x') { const btn = document.getElementById('giveUpBtn'); if (btn) { e.preventDefault(); btn.click(); } return; }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const submitBtn = document.getElementById('checkFillBtn') || document.getElementById('submitSingleBtn') || document.getElementById('submitMultiBtn') || document.getElementById('revealRubricBtn');
+          if (!revealAllowed && submitBtn) { submitBtn.click(); return; }
+          goDelta(1); return;
+        }
+        if (!revealAllowed && (q.type === 'single' || q.type === 'multi')) {
+          const map = { '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5, 'a': 0, 'b': 1, 'c': 2, 'd': 3, 'e': 4, 'f': 5 };
+          if (key in map) {
+            const btn = document.querySelector('.opt-btn[data-opt="' + map[key] + '"]');
+            if (btn) { e.preventDefault(); btn.click(); }
+          }
+        }
+      });
+
+      setInterval(() => {
+        if (timerPaused || (isExamMode && state.submitted)) return;
+        state.elapsedSeconds += 1;
+        const limitSec = (Number(QUIZ_DATA.timeLimitMinutes) || 0) * 60;
+        if (limitSec > 0 && state.elapsedSeconds >= limitSec && isExamMode && !state.submitted) {
+          state.submitted = true; timerPaused = true;
+          QUIZ_DATA.questions.forEach(q => { const a = getAns(q.id); gradeQuestion(q, a); a.showEmergency = true; });
+          saveState(); renderAll(); toast('⏰ 考试时间到，已自动交卷！');
+          return;
+        }
+        if (state.elapsedSeconds % 5 === 0) saveState();
+        updateHeader();
+      }, 1000);
+
+      renderCheatsheet();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

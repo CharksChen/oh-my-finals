@@ -1,0 +1,21 @@
+{
+  "name": "oh-my-finals",
+  "displayName": "oh-my-finals 刷题工作台",
+  "version": "3.0.0",
+  "description": "做题驱动高校期末复习工作台：无题主页（跨学科实时读图批改）、结构化刷题（离线 KaTeX/6 类矢量图/Matrix C++17 真编译）、可检索分层错题本，并将考点速览、考点图谱与考前小抄融入 AI 助教。",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Charks",
+    "url": "https://github.com/CharksChen"
+  },
+  "homepage": "https://github.com/CharksChen/oh-my-finals",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CharksChen/oh-my-finals"
+  },
+  "suggestedPrompts": [
+    "打开刷题工作台，查看我各科复习进度、考期倒计时与待复测错题",
+    "帮我出 6 道计算机组成原理 Cache 地址划分 P0 高频题，推送到刷题页",
+    "结合我的课件与错题本，为当前最紧迫的一门课生成考前 10 分钟急救小抄"
+  ]
+}

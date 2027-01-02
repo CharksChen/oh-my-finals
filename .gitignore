@@ -12,6 +12,12 @@ __pycache__/
 # Local tablet cast temporary captures
 .omf-cast/
 
+# Antigravity plugin runtime data & local credentials
+.data/
+tutor_bridge.sock
+llm_config.json
+direct_sessions/
+
 # Auto-unpacked bundled adb binaries (source archives live as *.gz in bin/)
 packages/dsh-oh-my-finals/bin/*/adb
 packages/dsh-oh-my-finals/bin/*/adb.exe
